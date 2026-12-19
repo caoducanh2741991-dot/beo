@@ -26,6 +26,9 @@ public partial class MainForm {
  static bool WarmMemory(){
   try{var m=new MemoryStatus4112();m.length=(uint)System.Runtime.InteropServices.Marshal.SizeOf(typeof(MemoryStatus4112));return GlobalMemoryStatusEx(ref m)&&m.physical>=6L*1024*1024*1024&&m.available>=3L*1024*1024*1024;}catch{return false;}
  }
+ readonly CheckBox gpuPersistent413=new CheckBox{Text="Giữ model Kokoro trên CUDA (thử nghiệm)",Name="gpuPersistent413",AutoSize=true,MaximumSize=new Size(325,0)};
+ readonly CheckBox freshSrt413=new CheckBox{Text="Tạo SRT Kokoro mới · không dùng cache WAV",Name="freshSrt413",AutoSize=true,MaximumSize=new Size(325,0)};
+ readonly Label adaptiveHint413=new Label{Name="adaptiveHint413",AutoSize=true,MaximumSize=new Size(325,0)};
  readonly CheckBox fastKokoro=new CheckBox{Text="Giữ Kokoro / Piper Pháp trong RAM",AutoSize=true,Name="keepKokoro",MaximumSize=new Size(330,0)};
  readonly System.Diagnostics.Stopwatch runTime=new System.Diagnostics.Stopwatch();
  int measuredThreads,profile;
@@ -40,17 +43,18 @@ public partial class MainForm {
   if(Program.SafeMode)return;
   try{StateFiles.Write(Path.Combine(stateDir,"performance416.xml"),new System.Xml.Linq.XElement("performance",
    new System.Xml.Linq.XAttribute("profile",profile),new System.Xml.Linq.XAttribute("measured",measuredThreads),
-   new System.Xml.Linq.XAttribute("fast",fastKokoro.Checked?1:0),new System.Xml.Linq.XAttribute("warm",autoWarm4112.Checked?1:0)));
+   new System.Xml.Linq.XAttribute("fast",fastKokoro.Checked?1:0),new System.Xml.Linq.XAttribute("warm",autoWarm4112.Checked?1:0),
+   new System.Xml.Linq.XAttribute("gpu413",gpuPersistent413.Checked?1:0),new System.Xml.Linq.XAttribute("adaptiveCpu413",KokoroSession.AdaptiveCpuThreads)));
   }catch(Exception x){status.Text="Chưa lưu thiết lập hiệu năng: "+x.Message;}
  }
  void SyncPower(){
   StopBackgroundWarm();warmObserved=warmAttempt="";
-  profile=cpuChoice.SelectedIndex;KokoroSession.Enabled=fastKokoro.Checked;KokoroSession.IdleSeconds=profile==0?45:profile==2?180:90;
+  profile=cpuChoice.SelectedIndex;KokoroSession.Enabled=fastKokoro.Checked;KokoroSession.AdaptiveCpuThreads=0;adaptiveHint413.Text="Auto: ưu tiên GPU như trước.";KokoroSession.IdleSeconds=profile==0?45:profile==2?180:90;
   KokoroSession.Reset();SavePower();RefreshPower();
  }
  void RefreshPower(){
   if(liveEngine.IsDisposed||!liveEngine.Visible)return;
-  string text="Kokoro / Piper CPU  ·  "+CpuThreads()+" luồng\r\n"+(fastKokoro.Checked?KokoroSession.Status:"Chế độ tương thích");
+  string text="Kokoro / Piper  ·  "+CpuThreads()+" luồng\r\n"+(fastKokoro.Checked?KokoroSession.Status:"Chế độ tương thích");
   if(liveEngine.Text!=text)liveEngine.Text=text;
  }
  static FlowLayoutPanel SettingsColumn(TableLayoutPanel host,int i){
@@ -76,6 +80,14 @@ public partial class MainForm {
   var perf=Sheet(pages,"Hiệu năng");var a=SettingsColumn(perf,0);var b=SettingsColumn(perf,1);
   BuildDeviceAndUpdates(a);
   AddLabel(a,"Trạng thái bộ đọc",true);a.Controls.Add(liveEngine);
+  AddLabel(a,"KOKORO · CPU / CUDA",true);
+  a.Controls.Add(gpuPersistent413);
+  AddLabel(a,"Thử nghiệm: CUDA 12.8 / ONNX Runtime 1.28.2. Nếu lỗi, quay về bộ CUDA cũ; Auto vẫn có CPU dự phòng.",false);
+  a.Controls.Add(Btn("Đo CPU / GPU & chọn Auto",async(s,e)=>await Benchmark413()));
+  a.Controls.Add(adaptiveHint413);
+  a.Controls.Add(Btn("Xóa lựa chọn Auto đã đo",(s,e)=>{KokoroSession.AdaptiveCpuThreads=0;adaptiveHint413.Text="Auto: ưu tiên GPU như trước.";StopBackgroundWarm();warmObserved=warmAttempt="";SavePower();}));
+  a.Controls.Add(freshSrt413);
+  AddLabel(a,"Chỉ áp dụng Tạo voice: SRT khóa timeline, một giọng Kokoro. Không đọc/ghi cache WAV; không xóa dữ liệu đã lưu.",false);
   AddLabel(b,"XỬ LÝ TRÊN CPU",true);
   var xml=StateFiles.Read(Path.Combine(stateDir,"performance416.xml"));
   int choice=1;
@@ -87,6 +99,13 @@ public partial class MainForm {
   fastKokoro.Enabled=!Program.SafeMode;KokoroSession.Enabled=fastKokoro.Checked;KokoroSession.IdleSeconds=profile==0?45:profile==2?180:90;b.Controls.Add(fastKokoro);
   autoWarm4112.Checked=!Program.SafeMode&&(xml==null||xml.Attribute("warm")==null||StateFiles.I(xml,"warm")!=0);
   autoWarm4112.Enabled=!Program.SafeMode;b.Controls.Add(autoWarm4112);
+  gpuPersistent413.Checked=!Program.SafeMode&&xml!=null&&StateFiles.I(xml,"gpu413")==1;
+  gpuPersistent413.Enabled=!Program.SafeMode;KokoroSession.GpuEnabled=gpuPersistent413.Checked;
+  KokoroSession.AdaptiveCpuThreads=Program.SafeMode?0:Math.Max(0,Math.Min(8,xml==null?0:StateFiles.I(xml,"adaptiveCpu413")));
+  if(KokoroSession.AdaptiveCpuThreads!=CpuThreads())KokoroSession.AdaptiveCpuThreads=0;
+  adaptiveHint413.Text=KokoroSession.AdaptiveCpuThreads>0?"Auto: CPU theo phép đo ("+CpuThreads()+" luồng).":"Auto: ưu tiên GPU như trước.";
+  gpuPersistent413.CheckedChanged+=(s,e)=>{StopBackgroundWarm();warmObserved=warmAttempt="";KokoroSession.GpuEnabled=gpuPersistent413.Checked;KokoroSession.AdaptiveCpuThreads=0;adaptiveHint413.Text="Auto: ưu tiên GPU như trước.";KokoroSession.Reset();SavePower();};
+  freshSrt413.Enabled=!Program.SafeMode;
   AddLabel(b,"Nạp nền sau khi chọn giọng và mở kịch bản. Chỉ khi còn ≥ 3 GB RAM trống trên máy có ít nhất 6 GB RAM khả dụng cho hệ thống; không dùng ở chế độ Tiết kiệm.",false);
   autoWarm4112.CheckedChanged+=(s,e)=>{StopBackgroundWarm();warmObserved=warmAttempt="";SavePower();};
   cpuChoice.SelectedIndexChanged+=(s,e)=>SyncPower();fastKokoro.CheckedChanged+=(s,e)=>SyncPower();
@@ -113,7 +132,7 @@ public partial class MainForm {
   BuildAiTools(main);AddLabel(main,"CẬP NHẬT",true);AddLabel(main,"Chọn gói ZIP nguyên bản ở góc trên. Hãy lưu công việc trước khi cập nhật.",false);
   AddLabel(help,"KHÔI PHỤC",true);AddLabel(help,"Nếu ứng dụng không mở, chạy V15VoiceStudio.exe --safe-mode từ thư mục cài đặt. Phiên tạm không thay thế phiên đã lưu.",false);
   help.Controls.Add(Btn("Mở thư mục ứng dụng",(s,e)=>Process.Start("explorer.exe",KokoroEngine.Q(root))));
-  help.Controls.Add(Btn("Xem lỗi khởi động gần nhất",(s,e)=>{var path=Path.Combine(Path.GetTempPath(),"BEO_Startup_416.txt");if(File.Exists(path))Process.Start("notepad.exe",KokoroEngine.Q(path));else status.Text="Không có nhật ký lỗi khởi động 4.1.12.";}));
+  help.Controls.Add(Btn("Xem lỗi khởi động gần nhất",(s,e)=>{var path=Path.Combine(Path.GetTempPath(),"BEO_Startup_416.txt");if(File.Exists(path))Process.Start("notepad.exe",KokoroEngine.Q(path));else status.Text="Không có nhật ký lỗi khởi động 4.1.13.";}));
   pages.SelectedIndexChanged+=(s,e)=>{if(pages.SelectedIndex==2)ReadMemory();RefreshPower();};
  }
  // All warmups load models only: no script text, checkpoints, preview WAV or queue changes.
@@ -123,7 +142,7 @@ public partial class MainForm {
   engine.CheckFiles();
   int mapped=engine.Speaker;
   string bank=Narration419.Mls(engine)?"":engine.International&&engine.Speaker>=20000?Narration419.Resolve(engine.Root,engine.Speaker,out mapped):engine.Kind==EngineKind.Kokoro?Mix417.Resolve(engine.Root,engine.Speaker,out mapped):engine.Kind==EngineKind.French?Intl418.French(engine.Root):"voices.bin";
-  if(engine.International&&!Narration419.Mls(engine)&&engine.DeviceMode=="auto")engine.DeviceMode="cpu";
+  if(engine.International&&!Narration419.Mls(engine)&&engine.DeviceMode=="auto")engine.DeviceMode="cpu";KokoroSession.ApplyAuto(engine);
   return KokoroSession.Prepare(engine,bank);
  }
  void WarmInputChanged(bool available){warmHasInput=available;StopBackgroundWarm();warmObserved=warmAttempt="";}
@@ -155,9 +174,11 @@ public partial class MainForm {
    engine=NewEngine();bool vv=Narration419.Vv(engine);
    if(vv){if(!VoicevoxHost.Installed){engine.Dispose();return;}}
    else{
-    // Avoid mixed voice-bank mutations and never auto-load Piper or GPU models.
-    if(!fastKokoro.Checked||!(engine.Kind==EngineKind.Kokoro||engine.International)||Narration419.Mls(engine)||engine.Speaker>=10000||engine.DeviceMode=="gpu"||
-      (engine.DeviceMode=="auto"&&engine.Kind==EngineKind.Kokoro&&NativeGpu.Installed(root))||!File.Exists(engine.ModelFile)||new FileInfo(engine.ModelFile).Length<1048576){engine.Dispose();return;}
+    // GPU preload is opt-in, with CUDA/VRAM verification inside the child.
+    KokoroSession.ApplyAuto(engine);
+    bool gpu=KokoroSession.WantsGpu(engine);
+    if(!fastKokoro.Checked||!(engine.Kind==EngineKind.Kokoro||engine.International)||Narration419.Mls(engine)||(engine.Speaker>=10000&&engine.Kind!=EngineKind.Kokoro)||
+      (!gpu&&(engine.DeviceMode=="gpu"||(engine.DeviceMode=="auto"&&engine.Kind==EngineKind.Kokoro&&NativeGpu.Installed(root)&&!engine.NativeForcedCpu)))||!File.Exists(engine.ModelFile)||new FileInfo(engine.ModelFile).Length<1048576){engine.Dispose();return;}
    }
    engine.DeviceChanged=null;engine.ActivityChanged=null;
    backgroundWarm=engine;warmHint.Text="Đang nạp trước bộ đọc…";
@@ -179,14 +200,59 @@ public partial class MainForm {
    using(var engine=NewEngine()){
     active=engine;SetBusy(true);status.Text="Đang nạp model giọng đã chọn…";
     bool ok=await Task.Run(()=>PrepareModel4112(engine));
-    status.Text=ok?"Đã nạp model. Tạo voice ngay để tận dụng model trong RAM.":"Giọng hoặc thiết bị này sẽ nạp theo chế độ hiện tại khi tạo voice.";
+    status.Text=ok?"Đã nạp model. Tạo voice ngay để tận dụng phiên đang giữ model.":"Giọng hoặc thiết bị này sẽ nạp theo chế độ hiện tại khi tạo voice.";
    }
   }catch(OperationCanceledException){status.Text="Đã dừng nạp model.";}catch(Exception ex){status.Text="Chưa nạp: "+ex.Message;}finally{active=null;SetBusy(false);RefreshPower();}
  }
  void ReadMemory(){
   using(var process=Process.GetCurrentProcess()){
-   ramLabel.Text="Ứng dụng   "+process.WorkingSet64/1048576+" MB\r\nBộ đọc CPU   "+KokoroSession.MemoryMb()+" MB";
+   ramLabel.Text="Ứng dụng   "+process.WorkingSet64/1048576+" MB\r\nTiến trình bộ đọc (RAM)   "+KokoroSession.MemoryMb()+" MB";
   }
+ }
+ async Task Benchmark413(){
+  if(busy||Program.SafeMode)return;
+  if(!fastKokoro.Checked){adaptiveHint413.Text="Bật giữ model CPU trước khi đo.";return;}
+  if(!NativeGpu.Installed(root)){adaptiveHint413.Text="Chưa cài gói ONNX CUDA để so sánh.";return;}
+  var sample=new[]{"Everyone told Marcus the old pickup was worth nothing, but he refused to sell it.",
+   "For nearly thirty years, the truck had been parked behind his father's small repair shop.",
+   "The paint had faded, the tires were flat, and the engine had not started in years.",
+   "But inside the glove box, Marcus found a photograph that made him reconsider everything.",
+   "It showed his father standing beside that very truck, smiling on his first day in business.",
+   "Marcus remembered how his father worked late every evening to keep the little shop open."};
+  string temp=Path.Combine(Path.GetTempPath(),"beo-bench413-"+Guid.NewGuid().ToString("N")+".wav");
+  int prior=KokoroSession.AdaptiveCpuThreads;
+  try{
+   using(var selected=NewEngine()){if(selected.Kind!=EngineKind.Kokoro){adaptiveHint413.Text="Chọn một giọng Kokoro trước khi đo.";return;}}
+   StopBackgroundWarm();SetBusy(true);KokoroSession.AdaptiveCpuThreads=0;
+   var totals=new Dictionary<string,double>();var first=new Dictionary<string,double>();string gpuStatus="",gpuError="";
+   for(int round=0;round<2;round++){
+    foreach(string mode in round==0?new[]{"cpu","gpu"}:new[]{"gpu","cpu"}){
+     if(mode=="gpu"&&gpuError.Length>0)continue;
+     using(var eng=NewEngine()){
+      eng.DeviceMode=mode;eng.BypassAudioCache=true;eng.PreviewCache=null;eng.Archive=null;active=eng;
+      status.Text="Đang đo "+eng.VoiceName+" · "+mode+" · lượt "+(round+1)+"/2 · không cache WAV";
+      try{
+       var result=await Task.Run(()=>{
+        KokoroSession.Reset();eng.CheckFiles();var clock=Stopwatch.StartNew();double cold=0;
+        for(int i=0;i<sample.Length;i++){var w=eng.Generate(sample[i],1,temp);if(w.Samples.Length==0)throw new IOException("Âm thanh trống.");if(i==0)cold=clock.Elapsed.TotalSeconds;}
+        return new double[]{cold,clock.Elapsed.TotalSeconds};
+       });
+       if(eng.Cancelled)throw new OperationCanceledException();
+       if(mode=="gpu"){gpuStatus=eng.DeviceInfo;if(!gpuStatus.StartsWith("NVIDIA CUDA"))throw new IOException("GPU không được xác nhận.");}
+       double t;totals.TryGetValue(mode,out t);totals[mode]=t+result[1]/2;
+       first.TryGetValue(mode,out t);first[mode]=t+result[0]/2;
+      }catch(OperationCanceledException){throw;}catch(Exception error){if(mode=="cpu")throw;gpuError=error.Message;}
+     }
+    }
+   }
+   bool cpu=gpuError.Length>0||!totals.ContainsKey("gpu")||totals["cpu"]<=totals["gpu"]*1.05;
+   KokoroSession.AdaptiveCpuThreads=cpu?CpuThreads():0;
+   adaptiveHint413.Text="CPU "+totals["cpu"].ToString("F2")+"s (câu đầu "+first["cpu"].ToString("F2")+"s)"+(gpuError.Length>0?"\r\nCUDA không đo được": "\r\nGPU "+totals["gpu"].ToString("F2")+"s (câu đầu "+first["gpu"].ToString("F2")+"s)"+(gpuStatus.Contains("phiên giữ model")?" · giữ model":" · đường cũ"))+"\r\nAuto: "+(cpu?"CPU":"GPU")+" · 6 câu mới, trung bình 2 lượt nguội.";
+   if(gpuError.Length>0)adaptiveHint413.Text+="\r\n"+gpuError.Substring(0,Math.Min(180,gpuError.Length));
+   SavePower();status.Text="Đã đo TTS mới (không căn timeline, không cache) và lưu lựa chọn Auto.";
+  }catch(OperationCanceledException){KokoroSession.AdaptiveCpuThreads=prior;status.Text="Đã dừng đo CPU / GPU.";}
+  catch(Exception ex){KokoroSession.AdaptiveCpuThreads=prior;status.Text="Chưa đo được: "+ex.Message;}
+  finally{active=null;await Task.Run(()=>KokoroSession.Reset());SetBusy(false);warmObserved=warmAttempt="";try{File.Delete(temp);}catch{}}
  }
  async Task TuneCpu(){
   if(busy)return;

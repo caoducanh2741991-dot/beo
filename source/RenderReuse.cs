@@ -21,7 +21,7 @@ public sealed class CueCheckpointWriter:IDisposable {
  public void Dispose(){if(disposed)return;disposed=true;pending.CompleteAdding();try{worker.GetAwaiter().GetResult();}finally{pending.Dispose();}}
 }
 public static class LockedCueReuse {
- static bool Allowed(KokoroEngine e,RenderOptions o){return o.Locked&&!o.Prose&&!o.Anchored&&(e.Archive==null||!e.Archive.Refresh);}
+ static bool Allowed(KokoroEngine e,RenderOptions o){return !e.BypassAudioCache&&o.Locked&&!o.Prose&&!o.Anchored&&(e.Archive==null||!e.Archive.Refresh);}
  static string Folder(Cue cue,Cue next,KokoroEngine e,RenderOptions o,string profile){string home=String.IsNullOrEmpty(o.CheckpointRoot)?Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"V15VoiceStudio","stage-checkpoints"):o.CheckpointRoot;string source=o.ReportContext==null?"":o.ReportContext.SourcePath;return Path.Combine(home,"locked-cues",SpeechArchive.Hash("locked411-v1|"+profile+"|"+source+"|"+AiRepairSession.SnapshotHash(new[]{cue})+"|"+(next==null?"LAST":next.Start.ToString("R",CultureInfo.InvariantCulture))));}
  static LockedCueAudio Load(AiMeasurement m,Cue cue,double reserve,RenderOptions o,string origin){
   if(m==null||!m.Fits||m.NeedsRepair||new[]{m.Target,m.Speed,m.Natural,m.After,m.Tts,m.AppPauses}.Any(x=>Double.IsNaN(x)||Double.IsInfinity(x))||!m.Valid)return null;

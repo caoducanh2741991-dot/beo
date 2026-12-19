@@ -49,11 +49,11 @@ def test(name,root,*args):
     run(root/(name+'.exe'),*args,cwd=root,timeout=420)
 
 assert sys.platform=='win32'
-cmd=(src/'BUILD_APP_4112.cmd').read_text()
+cmd=(src/'BUILD_APP_4113.cmd').read_text()
 refs=re.findall(r'/reference:\S+',cmd)
 files=re.findall(r'\b\w+\.cs\b',cmd)
 assert len(set(files))==len(files)==69
-run('cmd','/c','BUILD_APP_4112.cmd',cwd=src)
+run('cmd','/c','BUILD_APP_4113.cmd',cwd=src)
 build=base/'build'
 run(csc,'/nologo','/codepage:65001','/platform:x64','/target:winexe','/out:'+str(build/updater),
     '/resource:assets/V15VoiceStudio.ico,V15VoiceStudio.Icon',*refs,'Updater.cs',cwd=src)
@@ -96,20 +96,25 @@ with zipfile.ZipFile(work/portable) as z:
     z.extractall(work/'Kokoro')
 root=next((work/'Kokoro').rglob(app)).parent
 launch(root,'4.1.2')
-payload={app:build/app,updater:build/updater,**{'source/'+n:src/n for n in files+['Updater.cs','BUILD_APP_4112.cmd','assets/V15VoiceStudio.ico']}}
+payload={app:build/app,updater:build/updater,**{'source/'+n:src/n for n in files+['Updater.cs','BUILD_APP_4113.cmd','assets/V15VoiceStudio.ico']}}
 # Backward compatibility for users who only have the old command-line engine.
 for file in (root/'engine').iterdir():
     if file.is_file() and (file.name.lower().startswith('license') or (file.suffix.lower()=='.dll' and file.name!='sherpa-onnx-cxx-api.dll')):
         payload['source/kokoro416/'+file.name]=file
-payload['HUONG_DAN_4.1.12.txt']=base/'HUONG_DAN_4.1.12.txt'
+payload['HUONG_DAN_4.1.13.txt']=base/'HUONG_DAN_4.1.13.txt'
+# Official GPU C API only: leave the user's installed ONNX/CUDA files intact.
+gpu_api=base/'gpu413-upstream/sherpa-onnx-c-api.dll'
+assert digest(gpu_api)=='5332afa35b8dc7cb432df015a3664c82b12a056d69b68dc9db6e2d84426a4f73'
+payload['source/kokoro413gpu/sherpa-onnx-c-api.dll']=gpu_api
+# Identical Sherpa-ONNX license already packaged with the supported CPU runtime.
 from bank import pack
 pack(root,base,payload)
 import intl
 intl.pack(root,base,payload)
 import narrate
 narrate.pack(base,payload)
-manifest=ET.Element('update',product='V15VoiceStudio',version='4.1.12',kind='core',space=str(sum(p.stat().st_size for p in payload.values())*3))
-package=base/'BEO_Voice_Studio_Lite_4.1.12_Update.zip'
+manifest=ET.Element('update',product='V15VoiceStudio',version='4.1.13',kind='core',space=str(sum(p.stat().st_size for p in payload.values())*3))
+package=base/'BEO_Voice_Studio_Lite_4.1.13_Update.zip'
 with zipfile.ZipFile(package,'w',zipfile.ZIP_DEFLATED) as z:
     for n,p in payload.items():
         ET.SubElement(manifest,'file',path=n,size=str(p.stat().st_size),sha256=digest(p))
@@ -126,8 +131,8 @@ test('FreshUpdaterRunner',work,package,root)
 assert all(digest(root/n)==digest(p) for n,p in payload.items())
 assert all(digest(p)==h for p,h in before.items())
 print('PASS preserved',len(before),'old files')
-launch(root,'4.1.12')
-launch(root,'4.1.12')
+launch(root,'4.1.13')
+launch(root,'4.1.13')
 os.environ["BEO_SHOTS"]=str(base/"evidence")
 compile_test("IntlTest",root,"/reference:"+str(root/app),qa/"IntlTest.cs")
 test("IntlTest",root)
@@ -156,10 +161,20 @@ test("NarrateTest",root)
 test("NarrateTest",root,"tom")
 compile_test('MixTest',root,'/reference:'+str(root/app),qa/'MixTest.cs')
 test('MixTest',root)
+# No GPU hardware on GitHub's Windows runner. Inject an explicitly failing legacy
+# CUDA executable; never claim that this is real CUDA synthesis.
+gpu=root/'engine/gpu';gpu.mkdir()
+try:
+    run(csc,'/nologo','/out:'+str(gpu/'sherpa-onnx-offline-tts.exe'),qa/'FallbackGpu413.cs')
+    for name in ['onnxruntime.dll','onnxruntime_providers_cuda.dll','onnxruntime_providers_shared.dll']:
+        (gpu/name).write_text('invalid test fixture')
+    compile_test('Gpu413Tests',root,'/reference:'+str(root/app),qa/'Gpu413Tests.cs')
+    test('Gpu413Tests',root)
+finally: shutil.rmtree(gpu)
 run(root/app,'--smoke-ui',cwd=root,timeout=60)
 assert (Path(tempfile.gettempdir())/'v15-ui.png').stat().st_size>0
 smoke=work/'Fresh414.cs'
-smoke.write_text((src/'Fresh412Smoke.cs').read_text(encoding='utf-8-sig').replace('4.1.2','4.1.12'),encoding='utf-8')
+smoke.write_text((src/'Fresh412Smoke.cs').read_text(encoding='utf-8-sig').replace('4.1.2','4.1.13'),encoding='utf-8')
 compile_test('Fresh412Smoke',root,'/reference:'+str(root/app),smoke)
 test('Fresh412Smoke',root,work/'proof')
 try:
@@ -174,10 +189,10 @@ with zipfile.ZipFile(work/portable) as z:
 previous=next((work/'Previous').rglob(app)).parent
 def ui_driver(folder):
     compile_test('UpgradeUI',folder,'/reference:'+str(folder/app),qa/'UpgradeUI.cs')
-baseline=base/'baseline/BEO_Voice_Studio_Lite_4.1.11_Update.zip'
-assert digest(baseline)=='6f7ee7e32b5b247d640f08ad58bb1713bfdc48e8d2398f505e99c67c378d3212'
+baseline=base/'baseline/BEO_Voice_Studio_Lite_4.1.12_Update.zip'
+assert digest(baseline)=='f19f49e091d458510cd062a9a84534799fd5dc72526120be1016a5bae1f70dd7'
 test('FreshUpdaterRunner',work,baseline,previous)
-launch(previous,'4.1.11')
+launch(previous,'4.1.12')
 shutil.copytree(root/"source/tom419",previous/"source/tom419")
 for folder in (previous,root):
     compile_test('Bench',folder,'/reference:'+str(folder/app),qa/'Bench.cs')
@@ -193,6 +208,9 @@ for mode,n in [('txt',1),('txt',6),('mlssrt',12),('tomsrt',12),('vvsrt',1),('vvs
     for i in range(2):
         for folder in ((previous,root) if i%2==0 else (root,previous)):
             test('First',folder,mode,n)
+for i in range(2):
+    for folder in ((previous,root) if i==0 else (root,previous)):
+        test("First",folder,"logansrt",20,qa/"Kokoro_Test_US_2min.srt")
 for i in range(2):
     test("First",root,"warmtxt",1)
     test("First",root,"warmvvsrt",1)
@@ -217,7 +235,7 @@ for i in range(3):
     reference=pcm(previous/f'ref{i}.wav')
     control=metrics(x,reference)
     v=metrics(x,y)
-    print('RESULT PCM',i,'raw,20ms envelope,dB,seconds','4111 control',control,'4112',v)
+    print('RESULT PCM',i,'raw,20ms envelope,dB,seconds','4112 control',control,'4113',v)
     assert v[1]>.985 and abs(v[2])<.6 and v[3]<.02 and max(y)>100
     assert v[1]>=control[1]-.012
 evidence=base/'evidence'
@@ -228,7 +246,7 @@ run(previous/'UpgradeUI.exe',package,cwd=previous,timeout=65)
 run('powershell','-NoProfile','-Command',"""
 for($i=0;$i -lt 120;$i++){
     Start-Sleep -Milliseconds 500
-    $p=Get-Process V15VoiceStudio -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle.Contains('4.1.12') -and $_.Responding }
+    $p=Get-Process V15VoiceStudio -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle.Contains('4.1.13') -and $_.Responding }
     if($p){
         $handle=$p.Handle
         Start-Sleep -Seconds 3

@@ -34,7 +34,7 @@ public static class WorkflowReports {
   return TranslationReady(o,final)?"FINAL_VERIFIED":"TRANSLATION_INCOMPLETE";
  }
  static string Source(RenderOptions o){return o.ReportContext==null?"":o.ReportContext.SourcePath;}
- static string Header(RenderOptions o,string status,bool wave){return "BÉO VOICE STUDIO LITE 4.1.12\r\nCHẾ ĐỘ "+o.WorkflowMode+(o.WorkflowMode==1?" — CHẠY THEO FILE, KHÔNG SỬA LỜI":" — AI TỰ ĐỘNG SỬA")+"\r\nNguồn: "+Source(o)+"\r\nKết quả công việc: "+status+"\r\nWAV: "+(wave?"FINAL_VERIFIED — đã tạo và kiểm tra":"CHƯA XUẤT — không có WAV tổng đạt của lần này")+"\r\n";}
+ static string Header(RenderOptions o,string status,bool wave){return "BÉO VOICE STUDIO LITE 4.1.13\r\nCHẾ ĐỘ "+o.WorkflowMode+(o.WorkflowMode==1?" — CHẠY THEO FILE, KHÔNG SỬA LỜI":" — AI TỰ ĐỘNG SỬA")+"\r\nNguồn: "+Source(o)+"\r\nKết quả công việc: "+status+"\r\nWAV: "+(wave?"FINAL_VERIFIED — đã tạo và kiểm tra":"CHƯA XUẤT — không có WAV tổng đạt của lần này")+"\r\n";}
  static string Detailed(RenderOptions o,List<Cue> final,VoiceRenderReport report,string status,bool wave,Exception error){
   var b=new StringBuilder(Header(o,status,wave));var changed=Changed(o,final);
   b.AppendLine("Số câu thay đổi lời thực sự áp dụng: "+changed.Count);
@@ -87,7 +87,7 @@ public static class WorkflowReports {
    var created=new List<string>();string work=Path.Combine(dir,".v15_reports300_"+Guid.NewGuid().ToString("N"));
    try{using(gate){if(occupied.Any(e=>File.Exists(stem+e)||Directory.Exists(stem+e)))continue;Directory.CreateDirectory(work);
     var bundle=new WorkflowBundle{Primary=stem+(o.WorkflowMode==1?".voice-report.txt":".ai-before-after-report.txt"),Changes=o.WorkflowMode==2?stem+".ai-changes-en-vi.txt":"",Status=status,Wave=wave?stem+".wav":"",Srt=wave?stem+".final.srt":""};
-    if(report!=null){if(wave)report.Finish("THÀNH CÔNG",bundle.Wave,null);report.Outcome=status;if((!wave&&report.FailureCode.Length==0)||status=="TRANSLATION_INCOMPLETE")report.FailureCode=status;}
+    if(report!=null){if(wave){report.Step("VERIFY","Đã kiểm tra lời, timeline và WAV; đang ghi bộ file kết quả");report.Finish("THÀNH CÔNG",bundle.Wave,null);}report.Outcome=status;if((!wave&&report.FailureCode.Length==0)||status=="TRANSLATION_INCOMPLETE")report.FailureCode=status;}
     if(o.AiRepair!=null){if(wave)o.AiRepair.Reconcile(final,report);o.AiRepair.Output=bundle.Wave;o.AiRepair.Outcome=status;o.AiRepair.TranslationStatus=Changed(o,final).Count==0?"NOT_REQUIRED":TranslationReady(o,final)?"TRANSLATION_COMPLETE":"TRANSLATION_INCOMPLETE";}
     var paths=new List<string>();var utf8=new UTF8Encoding(false);
     string detailTemp=Path.Combine(work,"detail.txt");File.WriteAllText(detailTemp,Detailed(o,final,report,status,wave,error),utf8);paths.Add(detailTemp);

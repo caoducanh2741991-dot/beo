@@ -129,14 +129,14 @@ public sealed class Wave {
 }
 public enum EngineKind { Kokoro, LibriTTS, Kitten, Piper, Qwen, Chatterbox, VieNeu, Rvc, French, Japanese }
 public class KokoroEngine : IDisposable {
- public SpeechCache PreviewCache;public SpeechArchive Archive;public VoiceRenderReport RunReport;
+ public SpeechCache PreviewCache;public SpeechArchive Archive;public VoiceRenderReport RunReport;public bool BypassAudioCache;
  public virtual Wave GetSpeech(string text,double speed,string output){
-  if(Cancelled)throw new OperationCanceledException();var perf=RenderPerformance.Current;var cached=Archive==null?null:Archive.Get(this,text,speed);
+  if(Cancelled)throw new OperationCanceledException();var perf=RenderPerformance.Current;var cached=BypassAudioCache||Archive==null?null:Archive.Get(this,text,speed);
   if(cached!=null){if(RunReport!=null)RunReport.Origin(true);if(perf!=null)perf.Count("TTS_NATURAL_CACHE");return cached;}
-  if(Archive==null||!Archive.Refresh)cached=PreviewCache==null?null:PreviewCache.Get(this,text,speed);
+  if(!BypassAudioCache&&(Archive==null||!Archive.Refresh))cached=PreviewCache==null?null:PreviewCache.Get(this,text,speed);
   if(cached!=null){if(RunReport!=null)RunReport.Origin(true);if(perf!=null)perf.Count("TTS_PREVIEW_CACHE");if(Archive!=null)Archive.Put(this,text,speed,cached);return cached;}
   if(RunReport!=null)RunReport.Origin(false);if(perf!=null)perf.Count("TTS_REQUEST");Wave wave;using(perf==null?null:perf.Time("TTS_SYNTHESIS"))wave=Generate(text,speed,output);
-  if(PreviewCache!=null)PreviewCache.Put(this,text,speed,wave);if(Archive!=null)Archive.Put(this,text,speed,wave);return wave;
+  if(!BypassAudioCache){if(PreviewCache!=null)PreviewCache.Put(this,text,speed,wave);if(Archive!=null)Archive.Put(this,text,speed,wave);}return wave;
  }
  internal bool NativeForcedCpu;internal string NativeFallbackReason;public string VoiceName,ReferencePath,ReferenceText;public string DeviceMode="auto",DeviceInfo="";public Action<string> DeviceChanged,ActivityChanged;public string RenderContext="";ExternalSpeech external;RvcSpeech rvc;
  public void ReportActivity(string text){if(ActivityChanged!=null)ActivityChanged(text);}
@@ -166,6 +166,7 @@ public class KokoroEngine : IDisposable {
  public static string Q(string s){var b=new StringBuilder("\"");int slashes=0;foreach(char c in s){if(c=='\\'){slashes++;continue;}if(c=='\"')b.Append('\\',slashes*2+1);else b.Append('\\',slashes);b.Append(c);slashes=0;}b.Append('\\',slashes*2);b.Append('"');return b.ToString();}
  public virtual Wave Generate(string text,double speed,string output) {
   if(Cancelled)throw new OperationCanceledException();
+  KokoroSession.ApplyAuto(this);if(Kind!=EngineKind.Kokoro)KokoroSession.ReleaseGpu();
   if(Kind==EngineKind.Rvc){if(rvc==null)rvc=new RvcSpeech(this);return rvc.Generate(text,speed,output);}
   if(Kind==EngineKind.Qwen||Kind==EngineKind.Chatterbox||Kind==EngineKind.VieNeu){if(external==null)external=new ExternalSpeech(this);return external.Generate(text,speed,output);}
   if(Narration419.Vv(this))return Narration419.Japanese(this,text,speed,output);

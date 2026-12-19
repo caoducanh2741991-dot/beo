@@ -47,7 +47,13 @@ namespace V15Voice {public partial class MainForm {
   try{
    ReadGrid();if(requested.Length==0)using(var d=new SaveFileDialog{Filter="WAV|*.wav",FileName="kich_ban.wav",Title="Nơi lưu kết quả",OverwritePrompt=false}){if(d.ShowDialog()!=DialogResult.OK)return;requested=d.FileName;}
    o=Options();o.WorkflowMode=WorkflowChoice;o.ReportContext=ReportContext(sourcePath,cues,editingJob);var settings=CaptureSettings();var prepare=WorkflowChoice==2?AutoAiPreparation(settings):null;o.Translator=WorkflowChoice==2?new LocalAi(root,settings.Device):null;
-   active=RunEngine(cues);var owner=active;SetBusy(true);if(player!=null)player.Stop();progress.Value=0;
+   active=RunEngine(cues);var owner=active;
+   if(freshSrt413.Checked){
+    if(!o.Locked||o.Anchored||o.Prose||TwoSpeakers||WorkflowChoice!=1){status.Text="Đo không cache chỉ dành cho SRT khóa timeline, một giọng.";return;}
+    if(active.Kind!=EngineKind.Kokoro){status.Text="Đo SRT không cache 4.1.13 chỉ dành cho Kokoro.";return;}
+    owner.BypassAudioCache=true;o.ReuseLockedAudio=false;
+   }
+   SetBusy(true);if(player!=null)player.Stop();progress.Value=0;
    fastUi.Clear();beoStudioProgress.Begin();var result=await Task.Run(()=>WorkflowRunner.Run(cues,owner,o,requested,o.WorkflowMode,prepare,(n,m)=>{beoStudioProgress.Update(n,m);PublishRenderUi(n,m);}));
    FlushRenderUi();beoStudioProgress.Finish(result.Status=="FINAL_VERIFIED");cues=result.Cues;lastVoiceReport=result.Bundle.Primary;lastOutput=result.Bundle.Wave;pendingAi=o.AiRepair;pendingAiSnapshot=AiRepairSession.SnapshotHash(cues);
    if(editingJob!=null)SetWorkflowJob(editingJob,result,o);openOutput.Enabled=File.Exists(result.Bundle.Primary);
