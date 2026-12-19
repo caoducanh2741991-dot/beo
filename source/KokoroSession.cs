@@ -66,7 +66,8 @@ public static class KokoroSession {
    if(!String.IsNullOrEmpty(vits)){
     if(vits!="mls419"&&vits!="tom419")return 12;
     string v="source/"+vits+"/";
-    c=new Config{threads=threads,provider=arg("cpu"),vitsModel=arg(v+"model.onnx"),vitsTokens=arg(v+"tokens.txt"),vitsData=arg("model/espeak-ng-data"),noise=.667f,noiseW=0,lengthScale=1,sentences=1,silence=.2f};
+    // The C API treats numeric zero as unspecified. Near-zero preserves CLI noise-scale-w=0.
+    c=new Config{threads=threads,provider=arg("cpu"),vitsModel=arg(v+"model.onnx"),vitsTokens=arg(v+"tokens.txt"),vitsData=arg("model/espeak-ng-data"),noise=.667f,noiseW=1e-12f,lengthScale=1,sentences=1,silence=.2f};
    }
    var input=new BinaryReader(Console.OpenStandardInput());
    var output=new BinaryWriter(Console.OpenStandardOutput());
