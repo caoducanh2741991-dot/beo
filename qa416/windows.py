@@ -5,6 +5,7 @@ import xml.etree.ElementTree as ET
 
 if os.environ.get('GITHUB_ACTIONS')!='true' or os.environ.get('RUNNER_ENVIRONMENT')!='github-hosted':
     raise RuntimeError('Only on disposable GitHub runners')
+os.environ["BEO_QA_LOG"]="1"
 base = Path(__file__).resolve().parents[1]
 src, qa = base/'source', base/'qa416'
 work = Path(tempfile.mkdtemp(prefix='BEO QA 416 '))

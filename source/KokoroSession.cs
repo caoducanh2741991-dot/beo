@@ -114,7 +114,7 @@ public static class KokoroSession {
   if(!Enabled||Program.SafeMode||e.Kind!=EngineKind.Kokoro||e.DeviceMode=="gpu"||
     (e.DeviceMode!="cpu"&&NativeGpu.Installed(e.Root)&&!e.NativeForcedCpu)||Environment.OSVersion.Platform!=PlatformID.Win32NT)return null;
   string root=Path.GetFullPath(e.Root);
-  if(!String.Equals(root.TrimEnd('\\'),AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\'),StringComparison.OrdinalIgnoreCase))return null;
+  if(!String.Equals(e.Root,AppDomain.CurrentDomain.BaseDirectory,StringComparison.OrdinalIgnoreCase)&&!String.Equals(root.TrimEnd('\\'),Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory).TrimEnd('\\'),StringComparison.OrdinalIgnoreCase))return null;
   string id=root+"|"+e.Threads+"|"+File.GetLastWriteTimeUtc(e.ModelFile).Ticks+"|"+File.GetLastWriteTimeUtc(Path.Combine(e.VoiceFolder,"voices.bin")).Ticks;
   lock(gate){
    if(id==failed)return null;

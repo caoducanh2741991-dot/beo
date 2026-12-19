@@ -8,7 +8,7 @@ public static class First {
  static string Sentence(int i){
   string[] names={"Emma","Lucas","Grace","Jack","Henry","Anna","Michael","James","Daniel","David","Ella","Julia","Thomas","Hannah","Ryan","Lily","Oliver","Robert","Lucy","Mary"};
   string[] verbs={"found","packed","saw","moved","bought","kept","sold","brought","carried","left","noticed","collected","saved","hid","returned"};
-  return names[i%20]+" "+verbs[(i/20)%15]+" the old maps near the river today.";
+  return names[i%20]+" "+verbs[(i/20)%15]+" the old paper maps near the river today.";
  }
  public static int Main(string[] args){
   try{
@@ -25,7 +25,7 @@ public static class First {
     Console.WriteLine("RESULT soak "+clock.Elapsed+" requests="+k);return 0;
    }
    bool txt=mode!="srt",pair=mode=="pair";int files=mode=="batch"?10:1;
-   double elapsed=0,audio=0;int cues=0;
+   double elapsed=0,audio=0;int cues=0,words=0;
    for(int f=0;f<files;f++){
     var lines=new StringBuilder();
     for(int i=0;i<n;i++){
@@ -33,7 +33,7 @@ public static class First {
      lines.AppendLine((pair?(i%2==0?"[A] ":"[B] "):"")+Sentence(i+n*f)).AppendLine();
     }
     string path=Path.Combine(dir,"input"+f+(txt?".txt":".srt"));File.WriteAllText(path,lines.ToString(),new UTF8Encoding(false));
-    var job=BatchJob.Load(path);var opt=new RenderOptions{Prose=txt,Locked=!txt,WorkflowMode=1,Breathing=BreathMode.None,Punctuation=PunctuationMode.Auto,TwoVoices=pair,VoiceAKey="K:11",VoiceBKey="K:4",ReportContext=new VoiceReportContext{SourcePath=path},CheckpointRoot=Path.Combine(dir,"scratch"+f)};
+    var job=BatchJob.Load(path);words+=job.Cues.Sum(c=>c.Words);var opt=new RenderOptions{Prose=txt,Locked=!txt,WorkflowMode=1,Breathing=BreathMode.None,Punctuation=PunctuationMode.Auto,TwoVoices=pair,VoiceAKey="K:11",VoiceBKey="K:4",ReportContext=new VoiceReportContext{SourcePath=path},CheckpointRoot=Path.Combine(dir,"scratch"+f)};
     var sw=Stopwatch.StartNew();
     using(var e=pair?(KokoroEngine)new TwoVoiceEngine(Voice(11),Voice(4),"K:11","K:4",job.Cues):Voice(11)){
      var r=WorkflowRunner.Run(job.Cues,e,opt,Path.Combine(dir,"out"+f+".wav"),1,null,(p,m)=>{});
@@ -47,7 +47,7 @@ public static class First {
      Check(wav.Samples.Any(v=>Math.Abs((int)v)>100),"silent audio");
     }
    }
-   Console.WriteLine("BENCH "+version+" "+mode+" "+n+" files="+files+" cues="+cues+" sec="+elapsed.ToString("F3")+" audio="+audio.ToString("F2")+" loads="+Counter("Starts")+" pcm="+Counter("Requests"));
+   Console.WriteLine("BENCH "+version+" "+mode+" "+n+" files="+files+" cues="+cues+" words="+words+" sec="+elapsed.ToString("F3")+" audio="+audio.ToString("F2")+" loads="+Counter("Starts")+" pcm="+Counter("Requests"));
    if(version.StartsWith("4.1.6"))Check(Counter("Starts")==1&&Counter("Requests")>=n*files,"persistent session not used");
    return 0;
   }catch(Exception e){Console.WriteLine(e);return 1;}

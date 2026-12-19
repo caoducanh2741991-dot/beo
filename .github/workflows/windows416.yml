@@ -35,3 +35,20 @@ jobs:
           name: Windows-evidence-416
           path: evidence
           if-no-files-found: ignore
+  first-render:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        task: ['txt-20 srt-30', 'txt-100']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 53232361642eb38ab4c029a2d48dbf1284cbd5b3
+          path: previous415
+          persist-credentials: false
+      - run: python -u qa416/compare.py ${{ matrix.task }}
