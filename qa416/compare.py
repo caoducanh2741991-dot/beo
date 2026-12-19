@@ -19,7 +19,7 @@ new=setup(base,'416')
 def bench(d,m,n):
  run(d/'First.exe',m,n,cwd=d)
 import struct
-q=sp.run([new/'V15VoiceStudio.exe','--kokoro416','2'],cwd=new,capture_output=True,input=struct.pack('<ifi',11,1,6)+b'Hello.'+struct.pack('<i',-1),timeout=50)
+q=sp.run([new/'V15VoiceStudio.exe','--kokoro416','2'],cwd=new,capture_output=True,input=b'K'+struct.pack('<iifi',41624000,11,1,6)+b'Hello.'+struct.pack('<i',-1),timeout=50)
 print("RESULT direct",q.returncode,len(q.stdout),q.stdout[:24],q.stderr[:750])
 bench(new,'txt',3)
 if sys.argv[1]=='soak':

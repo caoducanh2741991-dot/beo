@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: ['txt-3']
+        task: [soak, 'txt-20 srt-30 batch-2 pair-6', 'txt-100 srt-100', 'srt-300']
     steps:
       - uses: actions/checkout@v4
         with:

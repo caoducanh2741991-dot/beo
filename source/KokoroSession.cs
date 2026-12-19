@@ -52,6 +52,9 @@ public static class KokoroSession {
    var t=SherpaOnnxCreateOfflineTts(ref c);
    if(t==IntPtr.Zero)return 4;
    try{
+    // Process.StandardInput may emit the console encoding preamble before raw bytes.
+    int skip=0;while(input.ReadByte()!=0x4b)if(++skip>4)return 10;
+    if(input.ReadInt32()!=Magic)return 11;
     for(;;){
      int sid=input.ReadInt32();if(sid<0)break;
      float speed=input.ReadSingle();int length=input.ReadInt32();
@@ -120,7 +123,7 @@ public static class KokoroSession {
      worker=new Process{StartInfo=info};worker.ErrorDataReceived+=(sender,line)=>{if(line.Data!=null&&Environment.GetEnvironmentVariable("BEO_QA_LOG")=="1")Console.WriteLine("CHILD "+line.Data);};
      worker.Start();worker.BeginErrorReadLine();
      writer=new BinaryWriter(worker.StandardInput.BaseStream);reader=new BinaryReader(worker.StandardOutput.BaseStream);
-     key=id;Starts++;Status="Đang nạp Kokoro";
+     writer.Write((byte)0x4b);writer.Write(Magic);writer.Flush();key=id;Starts++;Status="Đang nạp Kokoro";
      if(RenderPerformance.Current!=null)RenderPerformance.Current.Count("KOKORO_MODEL_STARTS");
     }
     var r=reader;var w=writer;int sid=e.Speaker;
