@@ -43,5 +43,5 @@ for i,order in enumerate([['4.1.12','4.1.13'],['4.1.13','4.1.12']]):
             s=p.read_text(encoding='utf-8-sig',errors='replace')
             for line in s.splitlines():
                 if re.match(r'^(TTS_SYNTHESIS|RENDER_PCM|ATEMPO_PROCESS|KOKORO_MODEL_INIT|KOKORO_PCM_INFERENCE_IO|TTS_REQUEST|KOKORO_MODEL_STARTS|KOKORO_PCM_REQUESTS|CUE_CHECKPOINT_IO):',line):
-                    print(ver,line,flush=True)
+                    print(ver,ascii(line),flush=True)
 print('PASS paired no-cache Logan CPU verification',flush=True)
