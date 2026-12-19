@@ -53,16 +53,24 @@ run('cmd','/c','BUILD_APP_414.cmd',cwd=src)
 build=base/'build'
 run(csc,'/nologo','/codepage:65001','/platform:x64','/target:winexe','/out:'+str(build/updater),
     '/resource:assets/V15VoiceStudio.ico,V15VoiceStudio.Icon',*refs,'Updater.cs',cwd=src)
+shutil.copy(build/app,work)
 for name in ['UpdaterTests','FreshUpdaterBaseTests']:
     compile_test(name,work,'Updater.cs',name+'.cs')
     test(name,work)
-for name in ['Lite412QueueUiTests','Lite412UiTests']:
+failures=[]
+def check_ui(name):
     ui=work/name
     (ui/'validation').mkdir(parents=True)
     shutil.copy(qa/'tests/voice_profiles.tsv',ui)
     compile_test(name,ui,*files,qa/'tests'/(name+'.cs'))
     test(name,ui)
 
+for name in ['Lite412QueueUiTests','Lite412UiTests']:
+    try:
+        check_ui(name)
+    except Exception as err:
+        print('UI FAILED',name,err,flush=True)
+        failures.append(name)
 portable='BEO_Voice_Studio_4.1.2_Fresh_Kokoro_Portable.zip'
 run('curl.exe','-fLsS','--retry','3','-o',portable,
     'https://github.com/caoducanh2741991-dot/beo/releases/download/v4.1.2/'+portable,timeout=420)
@@ -98,3 +106,4 @@ smoke=work/'Fresh414.cs'
 smoke.write_text((src/'Fresh412Smoke.cs').read_text(encoding='utf-8-sig').replace('4.1.2','4.1.4'),encoding='utf-8')
 compile_test('Fresh412Smoke',root,'/reference:'+str(root/app),smoke)
 test('Fresh412Smoke',root,work/'proof')
+if failures: raise RuntimeError(failures)
