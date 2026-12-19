@@ -16,6 +16,7 @@ public static class Intl418 {
    bool fr=i<4;int sid=fr?30+i:37+i-4;
    c.Add(new VoiceProfile{Key=(fr?"FR:":"JP:")+sid,Speaker=sid,Kind=fr?EngineKind.French:EngineKind.Japanese,Name=(fr?"FR · ":"JP · ")+names[i],Gender=i==1||i==2||i==8?"Nam":"Nữ",Description=fr?info[i]:"日本語 · "+names[i],Styles=String.Join("|",VoiceStyles.Names.Skip(1).OrderByDescending(s=>s=="Kể chuyện")),Source="Kokoro · "+(fr?"Français":"日本語")});
   }
+  Narration419.Add(c,root);
  }
  static string frFile;
  public static string French(string root){

@@ -49,7 +49,7 @@ public static class First {
     }
    }
    Console.WriteLine("BENCH "+version+" "+mode+" "+n+" files="+files+" cues="+cues+" words="+words+" sec="+elapsed.ToString("F3")+" audio="+audio.ToString("F2")+" loads="+Counter("Starts")+" pcm="+Counter("Requests"));
-   if(version.StartsWith("4.1.7")||version.StartsWith("4.1.8"))Check(Counter("Starts")==1&&Counter("Requests")>=n*files,"persistent session not used");
+   if(version.StartsWith("4.1.8")||version.StartsWith("4.1.9"))Check(Counter("Starts")==1&&Counter("Requests")>=n*files,"persistent session not used");
    return 0;
   }catch(Exception e){Console.WriteLine(e);return 1;}
  }

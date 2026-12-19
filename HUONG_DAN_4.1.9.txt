@@ -1,0 +1,4 @@
+BÉO Voice Studio Lite 4.1.9 · Giọng kể Pháp và Nhật
+Chọn Français để nghe MLS. Các số là ID speaker trong Piper. Nguồn và thay đổi xem source/mls419/NOTICE.txt.
+Chọn 日本語 để nghe Kumo, Ren, Haru, Sora. Ba giọng sau là các bản pha. Mở Thư viện giọng → Pha FR / JP để lưu tỷ lệ riêng, rồi chọn Nghe thử.
+Aoyama, Wakamatsu và Kurono cần chạy VOICEVOX từ https://voicevox.hiroshiba.jp/ trên cùng máy (cổng 50021). Ghi nguồn VOICEVOX:青山龍星, VOICEVOX:雀松朱司 hoặc VOICEVOX:玄野武宏 theo giọng sử dụng. Đọc điều khoản tại https://voicevox.hiroshiba.jp/term/ và trang từng nhân vật trước khi xuất bản.

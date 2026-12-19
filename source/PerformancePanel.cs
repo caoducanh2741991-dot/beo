@@ -76,6 +76,9 @@ public partial class MainForm {
   b.Controls.Add(tuneResult);
   AddLabel(b,"Phép đo dùng giọng Adam, không thay đổi tốc độ đọc. Nhiều luồng hơn có thể chạy chậm hơn.",false);
   var voice=Sheet(pages,"Giọng và mẫu");var packs=SettingsColumn(voice,0);right=SettingsColumn(voice,1);
+  AddLabel(packs,"NHẬT · VOICEVOX",true);
+  AddLabel(packs,"Mở VOICEVOX trên máy trước khi chọn Aoyama, Wakamatsu hoặc Kurono. Khi đăng video, ghi nguồn VOICEVOX:tên tiếng Nhật và kiểm tra điều khoản từng giọng.",false);
+  packs.Controls.Add(Btn("Trang tải VOICEVOX",(s,e)=>System.Diagnostics.Process.Start("https://voicevox.hiroshiba.jp/")));
   BuildVietnameseTools(packs);packs.Controls.Add(Btn("Giọng cộng đồng",(s,e)=>ShowCommunityVoices()));AddLabel(right,"CÔNG CỤ VÀ CẤU HÌNH",true);
   var memory=Sheet(pages,"Bộ nhớ");var mem=SettingsColumn(memory,0);var folder=SettingsColumn(memory,1);
   AddLabel(mem,"BỘ NHỚ ĐANG DÙNG",true);mem.Controls.Add(ramLabel);
@@ -91,7 +94,7 @@ public partial class MainForm {
   BuildAiTools(main);AddLabel(main,"CẬP NHẬT",true);AddLabel(main,"Chọn gói ZIP nguyên bản ở góc trên. Hãy lưu công việc trước khi cập nhật.",false);
   AddLabel(help,"KHÔI PHỤC",true);AddLabel(help,"Nếu ứng dụng không mở, chạy V15VoiceStudio.exe --safe-mode từ thư mục cài đặt. Phiên tạm không thay thế phiên đã lưu.",false);
   help.Controls.Add(Btn("Mở thư mục ứng dụng",(s,e)=>Process.Start("explorer.exe",KokoroEngine.Q(root))));
-  help.Controls.Add(Btn("Xem lỗi khởi động gần nhất",(s,e)=>{var path=Path.Combine(Path.GetTempPath(),"BEO_Startup_416.txt");if(File.Exists(path))Process.Start("notepad.exe",KokoroEngine.Q(path));else status.Text="Không có nhật ký lỗi khởi động 4.1.8.";}));
+  help.Controls.Add(Btn("Xem lỗi khởi động gần nhất",(s,e)=>{var path=Path.Combine(Path.GetTempPath(),"BEO_Startup_416.txt");if(File.Exists(path))Process.Start("notepad.exe",KokoroEngine.Q(path));else status.Text="Không có nhật ký lỗi khởi động 4.1.9.";}));
   pages.SelectedIndexChanged+=(s,e)=>{if(pages.SelectedIndex==2)ReadMemory();RefreshPower();};
  }
  void ReadMemory(){

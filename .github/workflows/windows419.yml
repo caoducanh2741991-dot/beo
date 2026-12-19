@@ -9,13 +9,53 @@ permissions:
 jobs:
   windows:
     runs-on: windows-2022
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: BEO-Windows-418
+          run-id: 50478292199
+          github-token: ${{ github.token }}
+          path: baseline
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install onnx numpy soundfile -q
-      - run: python qa416/probe9.py
+      - run: pip install -q onnx==1.17.0
+      - name: Build, launch, update and test Kokoro
+        shell: pwsh
+        run: python qa416/windows.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BEO-Windows-419
+          path: BEO_Voice_Studio_Lite_4.1.9_Update.zip
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-evidence-419
+          path: evidence
+          if-no-files-found: ignore
+  speech:
+    needs: windows
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-evidence-419
+          path: evidence
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -q faster-whisper==1.2.1
+      - run: python qa416/transcribe.py
+        env:
+          HF_HUB_DISABLE_XET: '1'

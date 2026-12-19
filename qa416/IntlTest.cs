@@ -6,7 +6,7 @@ class IntlTest {
   var c=new VoiceCatalog(Path.Combine(root,"voice_profiles.tsv"),Path.Combine(root,"notes"));Intl418.Add(c,root);
   int count=0;
   var dir=Environment.GetEnvironmentVariable("BEO_SHOTS");Directory.CreateDirectory(dir);
-  foreach(var p in c.All.Where(x=>x.Kind==EngineKind.French||x.Kind==EngineKind.Japanese)){
+  foreach(var p in c.All.Where(x=>x.Speaker<100&&(x.Kind==EngineKind.French||x.Kind==EngineKind.Japanese))){
    using(var e=new KokoroEngine{Root=root,Kind=p.Kind,Speaker=p.Speaker,DeviceMode="cpu",Threads=2}){
     e.CheckFiles();
     var w=e.Generate(p.Kind==EngineKind.French?fr:jp,1,Path.Combine(dir,p.Name.Split(' ')[2]+".wav"));
@@ -21,7 +21,7 @@ class IntlTest {
     var pick=(ComboBox)typeof(MainForm).GetField("languagePicker",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(f);
     pick.SelectedIndex=n;Application.DoEvents();
     var voice=(ComboBox)typeof(MainForm).GetField("voices",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(f);
-    if(voice.Items.Count!=(n==2?4:n==3?5:54))throw new Exception("bad dropdown "+voice.Items.Count);
+    if(voice.Items.Count!=(n==2?16:n==3?11:54))throw new Exception("bad dropdown "+voice.Items.Count);
    }
    f.Close();
   }

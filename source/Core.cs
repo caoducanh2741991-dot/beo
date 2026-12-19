@@ -149,6 +149,8 @@ public class KokoroEngine : IDisposable {
  public string ModelFile {get{if(Kind==EngineKind.Rvc)return CommunityVoices.RvcModel(Root);return Path.Combine(VoiceFolder,Kind==EngineKind.LibriTTS?"en_US-libritts_r-medium.onnx":"model.onnx");}}
  public virtual void SelectSpeaker(string role){if(RunReport!=null)RunReport.SelectVoice(role=="B"?"B":"A","",this);}
  public virtual void CheckFiles(){
+  if(Narration419.Vv(this))return;
+  if(Narration419.Mls(this)){if(!File.Exists(Path.Combine(Root,"source","mls419","model.onnx")))throw new Exception("Cần gói MLS Pháp 4.1.9.");return;}
   if(Kind==EngineKind.Rvc){CommunityVoices.CheckRvc(this);return;}
   if(Kind==EngineKind.Qwen||Kind==EngineKind.Chatterbox||Kind==EngineKind.VieNeu){ExternalSpeech.Check(this);return;}
   if(Kind==EngineKind.Piper&&ModelFolder!="piper_john"&&ModelFolder!="piper_kristin")throw new Exception("Bộ giọng Piper chưa được cài hoặc không được hỗ trợ.");
@@ -164,9 +166,15 @@ public class KokoroEngine : IDisposable {
   if(Cancelled)throw new OperationCanceledException();
   if(Kind==EngineKind.Rvc){if(rvc==null)rvc=new RvcSpeech(this);return rvc.Generate(text,speed,output);}
   if(Kind==EngineKind.Qwen||Kind==EngineKind.Chatterbox||Kind==EngineKind.VieNeu){if(external==null)external=new ExternalSpeech(this);return external.Generate(text,speed,output);}
+  if(Narration419.Vv(this))return Narration419.Japanese(this,text,speed,output);
+  if(Narration419.Mls(this)){
+   string a="--debug=0 --num-threads="+Threads+" --sid="+(Speaker-500)+" --vits-noise-scale-w=0 --speed="+speed.ToString("0.000",CultureInfo.InvariantCulture)+" --vits-model=source/mls419/model.onnx --vits-tokens=source/mls419/tokens.txt --vits-data-dir=model/espeak-ng-data ";
+   string leaf="beo_mls_"+Guid.NewGuid().ToString("N")+".wav",temp=Path.Combine(Root,leaf);
+   try{var sound=NativeGpu.Generate(this,a+"--output-filename="+leaf+" "+Q(text),temp).Resample(24000);sound.Write(output);return sound;}finally{try{File.Delete(temp);}catch{}}
+  }
   if(International&&DeviceMode=="auto")DeviceMode="cpu";
   if(Kind==EngineKind.Japanese)text=Intl418.Japanese(Root,text);
-  int mapped=Speaker;string voiceBin=Kind==EngineKind.Kokoro?Mix417.Resolve(Root,Speaker,out mapped):Kind==EngineKind.French?Intl418.French(Root):"voices.bin";var pcm=KokoroSession.TryRun(this,text,speed,voiceBin,mapped);
+  int mapped=Speaker;string voiceBin=International&&Speaker>=20000?Narration419.Resolve(Root,Speaker,out mapped):Kind==EngineKind.Kokoro?Mix417.Resolve(Root,Speaker,out mapped):Kind==EngineKind.French?Intl418.French(Root):"voices.bin";var pcm=KokoroSession.TryRun(this,text,speed,voiceBin,mapped);
   if(pcm!=null){if(!String.IsNullOrEmpty(output))pcm.Write(output);return pcm.TrimEdges();}
   // sherpa's command-line parser can lose non-ANSI characters on Windows.
   string model=VoiceFolder, modelFile=ModelFile;
