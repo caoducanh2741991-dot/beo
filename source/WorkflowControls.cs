@@ -6,11 +6,11 @@ namespace V15Voice {public partial class MainForm {
  Control WorkflowSelector(bool queued){
   if(queued)return BeoWorkflowSelector();
   workflowStudio=new ComboBox{Name="workflowStudio",Visible=false};workflowStudio.Items.Add("Theo file");workflowStudio.SelectedIndex=0;
-  workflowStudioHint=new Label{Name="liteSourceMode",Dock=DockStyle.Fill,ForeColor=muted,Text="LITE · ĐỌC THEO FILE\r\nGiữ nguyên lời · Mỗi file một báo cáo",Font=new Font("Segoe UI",11,FontStyle.Bold),Padding=new Padding(0,5,0,0)};
+  workflowStudioHint=new Label{Name="liteSourceMode",Dock=DockStyle.Fill,ForeColor=muted,Text="Giữ nguyên lời · Mỗi file một báo cáo",Font=new Font("Segoe UI",11,FontStyle.Bold),Padding=new Padding(0,5,0,0)};
   return workflowStudioHint;
  }
  void BuildWorkflowStudio(){
-  var left=(TableLayoutPanel)grid.Parent;left.Controls.Remove(info);left.RowStyles[1].Height=132;
+  var left=(TableLayoutPanel)grid.Parent;left.Controls.Remove(info);left.RowStyles[1].Height=64;
   var host=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Margin=Padding.Empty};host.RowStyles.Add(new RowStyle(SizeType.Percent,100));host.RowStyles.Add(new RowStyle(SizeType.Absolute,24));
   host.Controls.Add(WorkflowSelector(false),0,0);info.Font=new Font("Segoe UI",9);host.Controls.Add(info,0,1);left.Controls.Add(host,0,1);
   foreach(string col in new[]{"text","start","end"})grid.Columns[col].ReadOnly=true;
@@ -22,7 +22,7 @@ namespace V15Voice {public partial class MainForm {
   if(stateLoaded&&!restoring){if(selected==1&&!busy&&!String.IsNullOrEmpty(sourcePath))try{cues=WorkflowRunner.SourceWords(sourcePath,cues);Populate();}catch(Exception ex){status.Text=ex.Message;}UpdateShared();SaveSession();}
  }
  void RefreshWorkflowHints(){
-  string text=WorkflowChoice==1?"Giữ nguyên lời. Kết thúc mỗi file: đúng 1 báo cáo, dù đạt hay lỗi.":"Tự đo, sửa và chạy tiếp. Mỗi file: 2 báo cáo — trước/sau và câu đã sửa Anh–Việt.";
+  string text=WorkflowChoice==1?"Giữ nguyên lời · Mỗi file một báo cáo":"Tự đo, sửa và chạy tiếp. Mỗi file: 2 báo cáo — trước/sau và câu đã sửa Anh–Việt.";
   if(workflowStudioHint!=null)workflowStudioHint.Text=text;if(workflowBatchHint!=null)workflowBatchHint.Text=text;
  }
  void BuildWorkflowTools(FlowLayoutPanel parent){
