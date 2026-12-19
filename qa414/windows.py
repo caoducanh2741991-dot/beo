@@ -58,7 +58,12 @@ for name in ['UpdaterTests','FreshUpdaterBaseTests']:
     compile_test(name,work,'Updater.cs',name+'.cs')
     test(name,work)
 failures=[]
+def isolate(name):
+    state=Path(os.environ['LOCALAPPDATA'])/'V15VoiceStudio'
+    if state.exists():
+        shutil.move(str(state),str(work/('state-before-'+name)))
 def check_ui(name):
+    isolate(name)
     ui=work/name
     (ui/'validation').mkdir(parents=True)
     shutil.copy(qa/'tests/voice_profiles.tsv',ui)
@@ -71,6 +76,7 @@ for name in ['Lite412QueueUiTests','Lite412UiTests']:
     except Exception as err:
         print('UI FAILED',name,err,flush=True)
         failures.append(name)
+isolate('Kokoro')
 portable='BEO_Voice_Studio_4.1.2_Fresh_Kokoro_Portable.zip'
 run('curl.exe','-fLsS','--retry','3','-o',portable,
     'https://github.com/caoducanh2741991-dot/beo/releases/download/v4.1.2/'+portable,timeout=420)
@@ -80,7 +86,7 @@ with zipfile.ZipFile(work/portable) as z:
 root=next((work/'Kokoro').rglob(app)).parent
 launch(root,'4.1.2')
 payload={app:build/app,updater:build/updater,**{'source/'+n:src/n for n in files+['Updater.cs']}}
-manifest=ET.Element('update',product='V15VoiceStudio',version='4.1.4',kind='core')
+manifest=ET.Element('update',product='V15VoiceStudio',version='4.1.4',kind='core',space=str(sum(p.stat().st_size for p in payload.values())*3))
 package=work/'QA-only.zip'
 with zipfile.ZipFile(package,'w',zipfile.ZIP_DEFLATED) as z:
     for n,p in payload.items():
@@ -106,4 +112,32 @@ smoke=work/'Fresh414.cs'
 smoke.write_text((src/'Fresh412Smoke.cs').read_text(encoding='utf-8-sig').replace('4.1.2','4.1.4'),encoding='utf-8')
 compile_test('Fresh412Smoke',root,'/reference:'+str(root/app),smoke)
 test('Fresh412Smoke',root,work/'proof')
+# Repeat through the actual Settings button and native Windows file chooser.
+with zipfile.ZipFile(work/portable) as z:
+    z.extractall(work/'Previous')
+previous=next((work/'Previous').rglob(app)).parent
+def ui_driver(folder):
+    wpf=csc.parent/'WPF'
+    compile_test('UpgradeUI',folder,'/reference:'+str(folder/app),
+                 *['/reference:'+str(wpf/(n+'.dll')) for n in ('UIAutomationClient','UIAutomationTypes','WindowsBase')],
+                 qa/'UpgradeUI.cs')
+ui_driver(previous)
+run(previous/'UpgradeUI.exe',package,cwd=previous,timeout=65)
+run('powershell','-NoProfile','-Command',"""
+for($i=0;$i -lt 120;$i++){
+    Start-Sleep -Milliseconds 500
+    $p=Get-Process V15VoiceStudio -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle.Contains('4.1.4') -and $_.Responding }
+    if($p){
+        Write-Host PASS Auto-restarted $p.MainWindowTitle
+        if(!$p.CloseMainWindow() -or !$p.WaitForExit(15000) -or $p.ExitCode -ne 0){throw 'Close failed'}
+        exit 0
+    }
+}
+Get-Process V15* | Format-Table Name,MainWindowTitle
+throw 'Automatic relaunch failed'
+""",cwd=previous,timeout=90)
+assert digest(previous/app)==digest(build/app)
+ui_driver(previous)
+run(previous/'UpgradeUI.exe',cwd=previous,timeout=50)
+
 if failures: raise RuntimeError(failures)
