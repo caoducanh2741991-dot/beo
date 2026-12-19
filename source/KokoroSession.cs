@@ -69,10 +69,6 @@ public static class KokoroSession {
     // The C API treats numeric zero as unspecified. Near-zero preserves CLI noise-scale-w=0.
     c=new Config{threads=threads,provider=arg("cpu"),vitsModel=arg(v+"model.onnx"),vitsTokens=arg(v+"tokens.txt"),vitsData=arg("model/espeak-ng-data"),noise=.667f,noiseW=1e-12f,lengthScale=1,sentences=1,silence=.2f};
    }
-   if(String.IsNullOrEmpty(vits)){
-    string graph=Environment.GetEnvironmentVariable("BEO_TEST_GRAPH4112");
-    if(graph=="1"||graph=="2")c.provider=arg("cpu:graph"+graph+".ini");
-   }
    var input=new BinaryReader(Console.OpenStandardInput());
    var output=new BinaryWriter(Console.OpenStandardOutput());
    var t=SherpaOnnxCreateOfflineTts(ref c);
@@ -164,6 +160,7 @@ public static class KokoroSession {
    if(id==failed)return null;
    if(e.Cancelled)throw new OperationCanceledException();
    try{
+    bool pipeline=false;
     if(worker==null||worker.HasExited||key!=id){
      Close();
      if(!File.Exists(Path.Combine(root,"engine",dll))&&!File.Exists(Path.Combine(root,"source","kokoro416",dll))){failed=id;Status="Dùng chế độ tương thích";return null;}
@@ -172,16 +169,21 @@ public static class KokoroSession {
      worker.Start();worker.BeginErrorReadLine();
      writer=new BinaryWriter(worker.StandardInput.BaseStream);reader=new BinaryReader(worker.StandardOutput.BaseStream);
      writer.Write((byte)0x4b);writer.Write(Magic);writer.Flush();key=id;Starts++;last=DateTime.UtcNow;Status="Đang nạp "+label;
-     var initReader=reader;
-     var ready=Task.Run(()=>initReader.ReadInt32());
-     Wait(ready,e);
-     if(ready.Result!=Magic)throw new IOException("Invalid model handshake");
-     last=DateTime.UtcNow;
+     // Send the first Kokoro request while the child loads the model.
+     // Piper and explicit preloading keep their verified 4.1.12 handshake.
+     pipeline=!vits&&!prepare;
+     if(!pipeline){
+      var initReader=reader;
+      var ready=Task.Run(()=>initReader.ReadInt32());
+      Wait(ready,e);
+      if(ready.Result!=Magic)throw new IOException("Invalid model handshake");
+      last=DateTime.UtcNow;
+     }
      if(RenderPerformance.Current!=null)RenderPerformance.Current.Count("KOKORO_MODEL_STARTS");
     }
     if(prepare){last=DateTime.UtcNow;Status="CPU · "+e.Threads+" luồng · "+label+" đã nạp";return new Wave();}
     var r=reader;var w=writer;
-    var task=Task.Run(()=>{var data=Encoding.UTF8.GetBytes(text);w.Write(sid);w.Write((float)Math.Round(speed,3,MidpointRounding.AwayFromZero));w.Write(data.Length);w.Write(data);w.Flush();return ReadResult(r);});
+    var task=Task.Run(()=>{var data=Encoding.UTF8.GetBytes(text);w.Write(sid);w.Write((float)Math.Round(speed,3,MidpointRounding.AwayFromZero));w.Write(data.Length);w.Write(data);w.Flush();if(pipeline&&r.ReadInt32()!=Magic)throw new IOException("Invalid model handshake");return ReadResult(r);});
     Wait(task,e);
     Requests++;last=DateTime.UtcNow;
     Status="CPU · "+e.Threads+" luồng · "+label+" đã nạp";
