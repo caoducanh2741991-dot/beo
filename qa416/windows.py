@@ -261,11 +261,12 @@ if(!$p.CloseMainWindow() -or !$p.WaitForExit(15000) -or $p.ExitCode -ne 0){throw
 """,cwd=root)
 assert snapshot and all(digest(p)==v for p,v in snapshot.items())
 print('PASS safe mode left original profile XML intact')
+# Run this before moving LocalAppData, because the real installed VOICEVOX is inside that directory.
+compile_test('WarmUi4112',root,'/reference:'+str(root/app),qa/'WarmUi4112.cs')
+test('WarmUi4112',root)
 isolate('PowerTests')
 compile_test('PowerTests',root,'/reference:'+str(root/app),qa/'PowerTests.cs')
 test('PowerTests',root)
-compile_test('WarmUi4112',root,'/reference:'+str(root/app),qa/'WarmUi4112.cs')
-test('WarmUi4112',root)
 compile_test('SessionChecks',root,'/reference:'+str(root/app),qa/'SessionChecks.cs')
 test('SessionChecks',root)
 # Simulate an old installation without the shared C library, in our temporary copy only.
