@@ -31,9 +31,11 @@ foreach($case in 'unusable','missing'){
     $w=[Windows.Automation.AutomationElement]::FromHandle($u.MainWindowHandle)
     $cond=New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::Button)
     $buttons=$w.FindAll([Windows.Automation.TreeScope]::Descendants,$cond)
-    if($buttons.Count -eq 3){$button=$buttons[2];break}
+    if($i -eq 3){foreach($b in $buttons){Write-Host Button $b.Current.Name}}
+    foreach($b in $buttons){if($b.Current.Name -clike 'C?P NH?T'){$button=$b;break}}
+    if($button){break}
  }
- if(!$button){throw 'Missing standalone updater'}
+ if(!$button){Get-Process BEO* | Format-Table Name,MainWindowTitle;throw 'Missing standalone updater'}
  Write-Host 'Invoking' $button.Current.Name
  $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
  if(!$u.WaitForExit(40000)){throw 'Updater stalled'}
