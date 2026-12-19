@@ -150,7 +150,7 @@ public class KokoroEngine : IDisposable {
  public virtual void SelectSpeaker(string role){if(RunReport!=null)RunReport.SelectVoice(role=="B"?"B":"A","",this);}
  public virtual void CheckFiles(){
   if(Narration419.Vv(this))return;
-  if(Narration419.Mls(this)){if(!File.Exists(Path.Combine(Root,"source","mls419","model.onnx")))throw new Exception("Cần gói MLS Pháp 4.1.9.");return;}
+  if(Narration419.Mls(this)){if(!File.Exists(Path.Combine(Root,"source",Speaker==650?"tom419":"mls419","model.onnx")))throw new Exception("Cần gói MLS Pháp 4.1.9.");return;}
   if(Kind==EngineKind.Rvc){CommunityVoices.CheckRvc(this);return;}
   if(Kind==EngineKind.Qwen||Kind==EngineKind.Chatterbox||Kind==EngineKind.VieNeu){ExternalSpeech.Check(this);return;}
   if(Kind==EngineKind.Piper&&ModelFolder!="piper_john"&&ModelFolder!="piper_kristin")throw new Exception("Bộ giọng Piper chưa được cài hoặc không được hỗ trợ.");
@@ -168,7 +168,8 @@ public class KokoroEngine : IDisposable {
   if(Kind==EngineKind.Qwen||Kind==EngineKind.Chatterbox||Kind==EngineKind.VieNeu){if(external==null)external=new ExternalSpeech(this);return external.Generate(text,speed,output);}
   if(Narration419.Vv(this))return Narration419.Japanese(this,text,speed,output);
   if(Narration419.Mls(this)){
-   string a="--debug=0 --num-threads="+Threads+" --sid="+(Speaker-500)+" --vits-noise-scale-w=0 --speed="+speed.ToString("0.000",CultureInfo.InvariantCulture)+" --vits-model=source/mls419/model.onnx --vits-tokens=source/mls419/tokens.txt --vits-data-dir=model/espeak-ng-data ";
+   string a="--debug=0 --num-threads="+Threads+" --sid="+(Speaker==650?0:Speaker-500)+" --vits-noise-scale-w=0 --speed="+speed.ToString("0.000",CultureInfo.InvariantCulture)+" --vits-model=source/mls419/model.onnx --vits-tokens=source/mls419/tokens.txt --vits-data-dir=model/espeak-ng-data ";
+   if(Speaker==650)a=a.Replace("mls419","tom419");
    string leaf="beo_mls_"+Guid.NewGuid().ToString("N")+".wav",temp=Path.Combine(Root,leaf);
    try{var sound=NativeGpu.Generate(this,a+"--output-filename="+leaf+" "+Q(text),temp).Resample(24000);sound.Write(output);return sound;}finally{try{File.Delete(temp);}catch{}}
   }

@@ -79,6 +79,7 @@ public partial class MainForm {
   AddLabel(packs,"NHẬT · VOICEVOX",true);
   AddLabel(packs,"Mở VOICEVOX trên máy trước khi chọn Aoyama, Wakamatsu hoặc Kurono. Khi đăng video, ghi nguồn VOICEVOX:tên tiếng Nhật và kiểm tra điều khoản từng giọng.",false);
   packs.Controls.Add(Btn("Trang tải VOICEVOX",(s,e)=>System.Diagnostics.Process.Start("https://voicevox.hiroshiba.jp/")));
+  packs.Controls.Add(Btn("Cài Tom · Pháp (67 MB)",async(s,e)=>{if(busy)return;try{SetBusy(true);status.Text="Đang tải Tom từ kho sherpa-onnx…";await System.Threading.Tasks.Task.Run(()=>Narration419.InstallTom(root));System.Windows.Forms.MessageBox.Show("Đã cài Tom. Mở lại ứng dụng để chọn giọng.");}catch(Exception ex){System.Windows.Forms.MessageBox.Show(ex.Message);}finally{SetBusy(false);}}));
   BuildVietnameseTools(packs);packs.Controls.Add(Btn("Giọng cộng đồng",(s,e)=>ShowCommunityVoices()));AddLabel(right,"CÔNG CỤ VÀ CẤU HÌNH",true);
   var memory=Sheet(pages,"Bộ nhớ");var mem=SettingsColumn(memory,0);var folder=SettingsColumn(memory,1);
   AddLabel(mem,"BỘ NHỚ ĐANG DÙNG",true);mem.Controls.Add(ramLabel);

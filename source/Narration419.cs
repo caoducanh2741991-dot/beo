@@ -75,18 +75,41 @@ public static class Narration419 {
  public static void Add(VoiceCatalog c,string root){
   c.Add(Profile(Encode(8,4,82),"Ren"));c.Add(Profile(Encode(8,5,75),"Haru"));c.Add(Profile(Encode(8,7,85),"Sora"));
   for(int i=0;i<3;i++)c.Add(new VoiceProfile{Key="VV:"+i,Speaker=900+i,Kind=EngineKind.Japanese,Name="JP · "+labels[i]+" · VOICEVOX:"+jp[i],Gender="Nam",Source="VOICEVOX:"+jp[i],Styles="Kể chuyện|Tài liệu / Thuyết minh|Bí ẩn / Dark curiosity",Description="Mở VOICEVOX trước khi đọc. Ghi nguồn VOICEVOX:"+jp[i]+" và kiểm tra điều khoản nhân vật."});
+  if(File.Exists(Path.Combine(root,"source","tom419","model.onnx")))c.Add(new VoiceProfile{Key="TOM:0",Speaker=650,Kind=EngineKind.French,Name="FR · Tom · Piper",Gender="Nam",Description="Français · Tom medium",Styles="Kể chuyện|Tài liệu / Thuyết minh",Source="Piper Tom · Tjiho"});
   foreach(int id in new[]{0,5,6,10,13,16,27,28,33,35,38,40}){
    c.Add(new VoiceProfile{Key="MLS:"+id,Speaker=500+id,Kind=EngineKind.French,Name="FR · MLS "+id.ToString("000")+" · Piper",Gender="Nam",Styles="Kể chuyện|Tài liệu / Thuyết minh|Bí ẩn / Dark curiosity",Source="Piper · MLS French, OpenSLR 94",Description="Giọng FR trầm · sàng lọc bằng cao độ. Cần gói MLS."});
   }
  }
+ public static void InstallTom(string root){
+  const string url="https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-fr_FR-tom-medium.tar.bz2";
+  string target=Path.Combine(root,"source","tom419");
+  if(File.Exists(Path.Combine(target,"model.onnx")))return;
+  string tmp=Path.Combine(root,"source","tom-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(tmp);
+  try{
+   Action<string,string> run=(exe,args)=>{
+    using(var p=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory,exe),args){WorkingDirectory=tmp,UseShellExecute=false,CreateNoWindow=true})){
+     if(!p.WaitForExit(240000)){p.Kill();throw new Exception("Đã hết thời gian chờ.");}
+     if(p.ExitCode!=0)throw new Exception("Không tải hoặc giải nén được Tom. Kiểm tra mạng và Windows tar.exe.");
+    }
+   };
+   run("curl.exe","-fsSL --retry 2 --max-time 170 -o tom.tar.bz2 "+url);
+   if(!String.Equals(StateFiles.Hash(Path.Combine(tmp,"tom.tar.bz2")),"3d8258ef8466b5d5f2cc46c06e1415d3d01c9cbaeed8b6d5b3d152073672472c",StringComparison.OrdinalIgnoreCase))throw new IOException("Sai SHA-256 gói Tom.");
+   run("tar.exe","-xf tom.tar.bz2");
+   string model=Directory.GetFiles(tmp,"*.onnx",SearchOption.AllDirectories).Single();
+   var folder=Path.GetDirectoryName(model);
+   if(!File.Exists(Path.Combine(folder,"tokens.txt")))throw new Exception("Thiếu tokens Tom.");
+   if(Path.GetFileName(model)!="model.onnx")File.Move(model,Path.Combine(folder,"model.onnx"));
+   Directory.Move(folder,target);
+  }finally{try{Directory.Delete(tmp,true);}catch{}}
+ }
  public static bool Vv(KokoroEngine e){return e.Kind==EngineKind.Japanese&&e.Speaker>=900&&e.Speaker<903;}
- public static bool Mls(KokoroEngine e){return e.Kind==EngineKind.French&&e.Speaker>=500&&e.Speaker<625;}
+ public static bool Mls(KokoroEngine e){return e.Kind==EngineKind.French&&((e.Speaker>=500&&e.Speaker<625)||e.Speaker==650);}
  [DataContract]class Speaker{[DataMember]public string name;[DataMember]public Style[] styles;}
  [DataContract]class Style{[DataMember]public string name;[DataMember]public int id;}
  static byte[] Request(KokoroEngine e,string path,byte[] post){
   var r=(HttpWebRequest)WebRequest.Create("http://127.0.0.1:50021/"+path);r.Proxy=null;r.AllowAutoRedirect=false;r.Timeout=path=="speakers"?3000:90000;r.ReadWriteTimeout=r.Timeout;
   try{
-   using(var timer=new Timer(s=>{if(e.Cancelled)r.Abort();},null,50,100)){
+   using(var timer=new System.Threading.Timer(s=>{if(e.Cancelled)r.Abort();},null,50,100)){
     if(post!=null){r.Method="POST";r.ContentType="application/json";r.ContentLength=post.Length;if(post.Length>0)using(var stream=r.GetRequestStream())stream.Write(post,0,post.Length);}
     using(var response=r.GetResponse())using(var input=response.GetResponseStream())using(var data=new MemoryStream()){
      var b=new byte[32768];int n;
