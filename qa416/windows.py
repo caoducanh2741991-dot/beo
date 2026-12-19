@@ -132,10 +132,18 @@ os.environ["BEO_SHOTS"]=str(base/"evidence")
 compile_test("IntlTest",root,"/reference:"+str(root/app),qa/"IntlTest.cs")
 test("IntlTest",root)
 compile_test("NarrateTest",root,"/reference:"+str(root/app),qa/"NarrateTest.cs")
-test("NarrateTest",root)
-vv=narrate.start(work)
-try:test("NarrateTest",root,"vv")
-finally:vv.terminate()
+def testvv():
+ vv=narrate.start(work)
+ try:test("NarrateTest",root,"vv")
+ finally:vv.terminate()
+import concurrent.futures
+with concurrent.futures.ThreadPoolExecutor(3) as pool:
+ checks=[pool.submit(test,"NarrateTest",root),pool.submit(test,"NarrateTest",root,"tom"),pool.submit(testvv)]
+ for check in checks:
+    try:check.result()
+    except Exception as ex:
+        print("NARRATOR FAILED",str(ex),flush=True)
+        failures.append("narrate")
 compile_test('MixTest',root,'/reference:'+str(root/app),qa/'MixTest.cs')
 test('MixTest',root)
 run(root/app,'--smoke-ui',cwd=root,timeout=60)

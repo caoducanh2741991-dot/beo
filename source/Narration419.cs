@@ -92,9 +92,11 @@ public static class Narration419 {
      if(p.ExitCode!=0)throw new Exception("Không tải hoặc giải nén được Tom. Kiểm tra mạng và Windows tar.exe.");
     }
    };
-   run("curl.exe","-fsSL --retry 2 --max-time 170 -o tom.tar.bz2 "+url);
+   ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12;
+   using(var client=new WebClient())client.DownloadFile(url,Path.Combine(tmp,"tom.tar.bz2"));
+   Console.WriteLine("Tom archive downloaded");
    if(!String.Equals(StateFiles.Hash(Path.Combine(tmp,"tom.tar.bz2")),"3d8258ef8466b5d5f2cc46c06e1415d3d01c9cbaeed8b6d5b3d152073672472c",StringComparison.OrdinalIgnoreCase))throw new IOException("Sai SHA-256 gói Tom.");
-   run("tar.exe","-xf tom.tar.bz2");
+   run("tar.exe","-xf tom.tar.bz2");Console.WriteLine("Tom archive unpacked");
    string model=Directory.GetFiles(tmp,"*.onnx",SearchOption.AllDirectories).Single();
    var folder=Path.GetDirectoryName(model);
    if(!File.Exists(Path.Combine(folder,"tokens.txt")))throw new Exception("Thiếu tokens Tom.");
