@@ -1,0 +1,15 @@
+name: Kokoro 417
+on:
+  push:
+    branches: [lite-4.1.7]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python qa416/bank.py
