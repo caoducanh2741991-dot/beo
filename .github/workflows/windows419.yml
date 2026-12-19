@@ -1,0 +1,17 @@
+name: BEO 4.1.9 Windows regression
+on:
+  push:
+    branches: [lite-4.1.9]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python qa416/probe9.py
