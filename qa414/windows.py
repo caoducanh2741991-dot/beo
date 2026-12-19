@@ -139,8 +139,15 @@ for($i=0;$i -lt 120;$i++){
     Start-Sleep -Milliseconds 500
     $p=Get-Process V15VoiceStudio -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle.Contains('4.1.4') -and $_.Responding }
     if($p){
+        $handle=$p.Handle
+        Start-Sleep -Seconds 3
+        $p.Refresh()
+        if($p.HasExited -or !$p.Responding){throw 'Not responsive after update'}
         Write-Host PASS Auto-restarted $p.MainWindowTitle
-        if(!$p.CloseMainWindow() -or !$p.WaitForExit(15000) -or $p.ExitCode -ne 0){throw 'Close failed'}
+        if(!$p.CloseMainWindow()){throw 'Window refused close'}
+        if(!$p.WaitForExit(25000)){throw 'Close timeout'}
+        Write-Host Exit $p.ExitCode
+        if($p.ExitCode -ne 0){throw 'Bad exit code'}
         exit 0
     }
 }
