@@ -41,7 +41,7 @@ public static class KokoroSession {
   try{
    string root=AppDomain.CurrentDomain.BaseDirectory;
    if(threads<1||threads>64||!Compatible(root))return 2;
-   if(LoadLibraryEx(Path.Combine(root,"engine",dll),IntPtr.Zero,0x1100)==IntPtr.Zero)return 3;
+   if(LoadLibraryEx(Path.Combine(root,"engine",dll),IntPtr.Zero,0x1100)==IntPtr.Zero)throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
    Directory.SetCurrentDirectory(root);
    var strings=new System.Collections.Generic.List<IntPtr>();
    Func<string,IntPtr> arg=x=>{var p=Marshal.StringToHGlobalAnsi(x);strings.Add(p);return p;};
@@ -117,7 +117,8 @@ public static class KokoroSession {
      Close();
      if(!Compatible(root)){failed=id;Status="Dùng chế độ tương thích";return null;}
      var info=new ProcessStartInfo(Path.Combine(root,"V15VoiceStudio.exe"),"--kokoro416 "+e.Threads){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=root,RedirectStandardOutput=true,RedirectStandardInput=true,RedirectStandardError=true};
-     worker=new Process{StartInfo=info};worker.Start();worker.BeginErrorReadLine();
+     worker=new Process{StartInfo=info};worker.ErrorDataReceived+=(sender,line)=>{if(line.Data!=null&&Environment.GetEnvironmentVariable("BEO_QA_LOG")=="1")Console.WriteLine("CHILD "+line.Data);};
+     worker.Start();worker.BeginErrorReadLine();
      writer=new BinaryWriter(worker.StandardInput.BaseStream);reader=new BinaryReader(worker.StandardOutput.BaseStream);
      key=id;Starts++;Status="Đang nạp Kokoro";
      if(RenderPerformance.Current!=null)RenderPerformance.Current.Count("KOKORO_MODEL_STARTS");
@@ -133,7 +134,12 @@ public static class KokoroSession {
     if(RenderPerformance.Current!=null)RenderPerformance.Current.Count("KOKORO_PCM_REQUESTS");
     return task.Result;
    }catch(OperationCanceledException){Close();throw;}
-   catch(Exception){Close();failed=id;Status="Dùng chế độ tương thích";if(RenderPerformance.Current!=null)RenderPerformance.Current.Count("KOKORO_FALLBACK");return null;}
+   catch(Exception problem){
+    if(Environment.GetEnvironmentVariable("BEO_QA_LOG")=="1"){
+     if(worker!=null&&worker.WaitForExit(1000))Console.WriteLine("RESULT worker exit "+worker.ExitCode);
+     Console.WriteLine("RESULT fallback "+problem);
+    }
+    Close();failed=id;Status="Dùng chế độ tương thích";if(RenderPerformance.Current!=null)RenderPerformance.Current.Count("KOKORO_FALLBACK");return null;}
   }
  }
 }

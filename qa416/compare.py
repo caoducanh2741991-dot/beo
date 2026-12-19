@@ -1,6 +1,7 @@
 from pathlib import Path
 import os,subprocess as sp,sys,zipfile,hashlib,shutil
 base=Path.cwd()
+os.environ['BEO_QA_LOG']='1'
 def run(*args, cwd=base,timeout=2600):
  sp.run(list(map(str,args)),cwd=cwd,check=True,timeout=timeout)
 portable=base/'kokoro.zip'
@@ -17,6 +18,9 @@ def setup(repo,ver):
 new=setup(base,'416')
 def bench(d,m,n):
  run(d/'First.exe',m,n,cwd=d)
+import struct
+q=sp.run([new/'V15VoiceStudio.exe','--kokoro416','2'],cwd=new,capture_output=True,input=struct.pack('<ifi',11,1,6)+b'Hello.'+struct.pack('<i',-1),timeout=50)
+print("RESULT direct",q.returncode,len(q.stdout),q.stdout[:24],q.stderr[:750])
 bench(new,'txt',3)
 if sys.argv[1]=='soak':
  bench(new,'soak',1800)
