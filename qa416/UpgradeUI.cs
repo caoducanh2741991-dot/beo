@@ -85,7 +85,7 @@ public static class UpgradeUI {
      string proof=Environment.GetEnvironmentVariable("BEO_SHOTS");
      if(!String.IsNullOrEmpty(proof)){
       font.SelectedIndex=0;
-      foreach(int tab in new[]{0,1,3}){
+      foreach(int tab in new[]{0,1,2,3}){
        pages.SelectedIndex=tab;Application.DoEvents();
        using(var bmp=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(bmp,new Rectangle(0,0,f.Width,f.Height));bmp.Save(Path.Combine(proof,"Page"+tab+".png"));}
       }
@@ -101,6 +101,24 @@ public static class UpgradeUI {
      f.GetType().GetMethod("RefreshWavePanel",flags).Invoke(f,null);Application.DoEvents();
      if(!wave.Visible||wave.Height<20)throw new Exception("Wave not visible");
      Console.WriteLine("PASS collapsible waveform");
+     pages.SelectedIndex=2;Application.DoEvents();
+     var mixer=Walk(pages.SelectedTab).OfType<Button>().Single(btn=>btn.Text=="Pha giọng US");
+     if(!mixer.Visible||!mixer.Enabled)throw new Exception("Mixer button hidden");
+     var timer=new System.Windows.Forms.Timer{Interval=250};
+     timer.Tick+=(sender2,args2)=>{
+      timer.Stop();
+      try{
+       var form=Application.OpenForms.Cast<Form>().Single(window=>window.Text.Contains("Pha giọng Mỹ"));
+       ((TrackBar)FieldFromName(form,"mixRatio")).Value=63;
+       FieldFromName(form,"mixName").Text="River Test";
+       if(!String.IsNullOrEmpty(proof))using(var bmp=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(bmp,new Rectangle(0,0,form.Width,form.Height));bmp.Save(Path.Combine(proof,"Mixer.png"));}
+       Walk(form).OfType<Button>().Single(btn=>btn.Text=="Lưu và dùng").PerformClick();
+      }catch(Exception err){Console.WriteLine(err);Environment.Exit(5);}
+     };
+     timer.Start();mixer.PerformClick();timer.Dispose();
+     var chosen=(ComboBox)Field(f,"voices");
+     if(pages.SelectedIndex!=0||!chosen.Text.Contains("River Test"))throw new Exception("Saved custom voice not selected: "+chosen.Text);
+     Console.WriteLine("PASS mixer UI saved and selected 63% Adam");
      result=0;
     }
    }catch(Exception ex){Console.WriteLine(ex);}

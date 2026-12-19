@@ -160,6 +160,8 @@ for folder in (previous,root):
 for i in range(3):
     for folder in ((previous,root) if i%2==0 else (root,previous)):
         test('First',folder,'txt',6)
+test("First",root,"mix",6)
+test("First",root,"mixsrt",4)
 import wave,array,math
 def pcm(file):
     with wave.open(str(file),'rb') as w:
@@ -178,7 +180,7 @@ for i in range(3):
     reference=pcm(previous/f'ref{i}.wav')
     control=metrics(x,reference)
     v=metrics(x,y)
-    print('RESULT PCM',i,'raw,20ms envelope,dB,seconds','415 control',control,'416',v)
+    print('RESULT PCM',i,'raw,20ms envelope,dB,seconds','416 control',control,'417',v)
     assert v[1]>.985 and abs(v[2])<.6 and v[3]<.02 and max(y)>100
     assert v[1]>=control[1]-.012
 evidence=base/'evidence'

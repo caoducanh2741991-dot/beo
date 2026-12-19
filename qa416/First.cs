@@ -24,7 +24,7 @@ public static class First {
     Check(Counter("Starts")==1&&Counter("Requests")==k,"worker drift");
     Console.WriteLine("RESULT soak "+clock.Elapsed+" requests="+k);return 0;
    }
-   bool txt=mode!="srt",pair=mode=="pair";int files=mode=="batch"?10:1;
+   int primary=mode=="mix"||mode=="mixsrt"?123670:11;bool txt=mode!="srt"&&mode!="mixsrt",pair=mode=="pair";int files=mode=="batch"?10:1;
    double elapsed=0,audio=0;int cues=0,words=0;
    for(int f=0;f<files;f++){
     var lines=new StringBuilder();
@@ -33,9 +33,9 @@ public static class First {
      lines.AppendLine((pair?(i%2==0?"[A] ":"[B] "):"")+Sentence(i+n*f)).AppendLine();
     }
     string path=Path.Combine(dir,"input"+f+(txt?".txt":".srt"));File.WriteAllText(path,lines.ToString(),new UTF8Encoding(false));
-    var job=BatchJob.Load(path);words+=job.Cues.Sum(c=>c.Words);var opt=new RenderOptions{Prose=txt,Locked=!txt,WorkflowMode=1,Breathing=BreathMode.None,Punctuation=PunctuationMode.Auto,TwoVoices=pair,VoiceAKey="K:11",VoiceBKey="K:4",ReportContext=new VoiceReportContext{SourcePath=path},CheckpointRoot=Path.Combine(dir,"scratch"+f)};
+    var job=BatchJob.Load(path);words+=job.Cues.Sum(c=>c.Words);var opt=new RenderOptions{Prose=txt,Locked=!txt,WorkflowMode=1,Breathing=BreathMode.None,Punctuation=PunctuationMode.Auto,TwoVoices=pair,VoiceAKey="K:"+primary,VoiceBKey="K:4",ReportContext=new VoiceReportContext{SourcePath=path},CheckpointRoot=Path.Combine(dir,"scratch"+f)};
     var sw=Stopwatch.StartNew();
-    using(var e=pair?(KokoroEngine)new TwoVoiceEngine(Voice(11),Voice(4),"K:11","K:4",job.Cues):Voice(11)){
+    using(var e=pair?(KokoroEngine)new TwoVoiceEngine(Voice(11),Voice(4),"K:11","K:4",job.Cues):Voice(primary)){
      var r=WorkflowRunner.Run(job.Cues,e,opt,Path.Combine(dir,"out"+f+".wav"),1,null,(p,m)=>{});
      sw.Stop();elapsed+=sw.Elapsed.TotalSeconds;
      if(r.Error!=null)throw r.Error;
@@ -48,7 +48,7 @@ public static class First {
     }
    }
    Console.WriteLine("BENCH "+version+" "+mode+" "+n+" files="+files+" cues="+cues+" words="+words+" sec="+elapsed.ToString("F3")+" audio="+audio.ToString("F2")+" loads="+Counter("Starts")+" pcm="+Counter("Requests"));
-   if(version.StartsWith("4.1.6"))Check(Counter("Starts")==1&&Counter("Requests")>=n*files,"persistent session not used");
+   if(version.StartsWith("4.1.6")||version.StartsWith("4.1.7"))Check(Counter("Starts")==1&&Counter("Requests")>=n*files,"persistent session not used");
    return 0;
   }catch(Exception e){Console.WriteLine(e);return 1;}
  }
