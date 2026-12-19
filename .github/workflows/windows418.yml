@@ -13,6 +13,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-        with:
           persist-credentials: false
       - run: python qa416/probe.py
