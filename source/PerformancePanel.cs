@@ -252,7 +252,7 @@ public partial class MainForm {
    SavePower();status.Text="Đã đo TTS mới (không căn timeline, không cache) và lưu lựa chọn Auto.";
   }catch(OperationCanceledException){KokoroSession.AdaptiveCpuThreads=prior;status.Text="Đã dừng đo CPU / GPU.";}
   catch(Exception ex){KokoroSession.AdaptiveCpuThreads=prior;status.Text="Chưa đo được: "+ex.Message;}
-  finally{active=null;await Task.Run(()=>KokoroSession.Reset());SetBusy(false);warmObserved=warmAttempt="";try{File.Delete(temp);}catch{}}
+  finally{active=null;KokoroSession.Reset();SetBusy(false);warmObserved=warmAttempt="";try{File.Delete(temp);}catch{}}
  }
  async Task TuneCpu(){
   if(busy)return;
