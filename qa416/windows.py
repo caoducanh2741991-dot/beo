@@ -49,11 +49,11 @@ def test(name,root,*args):
     run(root/(name+'.exe'),*args,cwd=root,timeout=180)
 
 assert sys.platform=='win32'
-cmd=(src/'BUILD_APP_416.cmd').read_text()
+cmd=(src/'BUILD_APP_417.cmd').read_text()
 refs=re.findall(r'/reference:\S+',cmd)
 files=re.findall(r'\b\w+\.cs\b',cmd)
-assert len(set(files))==len(files)==65
-run('cmd','/c','BUILD_APP_416.cmd',cwd=src)
+assert len(set(files))==len(files)==66
+run('cmd','/c','BUILD_APP_417.cmd',cwd=src)
 build=base/'build'
 run(csc,'/nologo','/codepage:65001','/platform:x64','/target:winexe','/out:'+str(build/updater),
     '/resource:assets/V15VoiceStudio.ico,V15VoiceStudio.Icon',*refs,'Updater.cs',cwd=src)
@@ -96,14 +96,16 @@ with zipfile.ZipFile(work/portable) as z:
     z.extractall(work/'Kokoro')
 root=next((work/'Kokoro').rglob(app)).parent
 launch(root,'4.1.2')
-payload={app:build/app,updater:build/updater,**{'source/'+n:src/n for n in files+['Updater.cs','BUILD_APP_416.cmd','assets/V15VoiceStudio.ico']}}
+payload={app:build/app,updater:build/updater,**{'source/'+n:src/n for n in files+['Updater.cs','BUILD_APP_417.cmd','assets/V15VoiceStudio.ico']}}
 # Backward compatibility for users who only have the old command-line engine.
 for file in (root/'engine').iterdir():
     if file.is_file() and (file.name.lower().startswith('license') or (file.suffix.lower()=='.dll' and file.name!='sherpa-onnx-cxx-api.dll')):
         payload['source/kokoro416/'+file.name]=file
-payload['HUONG_DAN_4.1.6.txt']=base/'HUONG_DAN_4.1.6.txt'
-manifest=ET.Element('update',product='V15VoiceStudio',version='4.1.6',kind='core',space=str(sum(p.stat().st_size for p in payload.values())*3))
-package=base/'BEO_Voice_Studio_Lite_4.1.6_Update.zip'
+payload['HUONG_DAN_4.1.7.txt']=base/'HUONG_DAN_4.1.7.txt'
+from bank import pack
+pack(root,base,payload)
+manifest=ET.Element('update',product='V15VoiceStudio',version='4.1.7',kind='core',space=str(sum(p.stat().st_size for p in payload.values())*3))
+package=base/'BEO_Voice_Studio_Lite_4.1.7_Update.zip'
 with zipfile.ZipFile(package,'w',zipfile.ZIP_DEFLATED) as z:
     for n,p in payload.items():
         ET.SubElement(manifest,'file',path=n,size=str(p.stat().st_size),sha256=digest(p))
@@ -120,12 +122,14 @@ test('FreshUpdaterRunner',work,package,root)
 assert all(digest(root/n)==digest(p) for n,p in payload.items())
 assert all(digest(p)==h for p,h in before.items())
 print('PASS preserved',len(before),'old files')
-launch(root,'4.1.6')
-launch(root,'4.1.6')
+launch(root,'4.1.7')
+launch(root,'4.1.7')
+compile_test('MixTest',root,'/reference:'+str(root/app),qa/'MixTest.cs')
+test('MixTest',root)
 run(root/app,'--smoke-ui',cwd=root,timeout=60)
 assert (Path(tempfile.gettempdir())/'v15-ui.png').stat().st_size>0
 smoke=work/'Fresh414.cs'
-smoke.write_text((src/'Fresh412Smoke.cs').read_text(encoding='utf-8-sig').replace('4.1.2','4.1.6'),encoding='utf-8')
+smoke.write_text((src/'Fresh412Smoke.cs').read_text(encoding='utf-8-sig').replace('4.1.2','4.1.7'),encoding='utf-8')
 compile_test('Fresh412Smoke',root,'/reference:'+str(root/app),smoke)
 test('Fresh412Smoke',root,work/'proof')
 try:
@@ -140,10 +144,10 @@ with zipfile.ZipFile(work/portable) as z:
 previous=next((work/'Previous').rglob(app)).parent
 def ui_driver(folder):
     compile_test('UpgradeUI',folder,'/reference:'+str(folder/app),qa/'UpgradeUI.cs')
-baseline=base/'baseline/BEO_Voice_Studio_Lite_4.1.5_Update.zip'
-assert digest(baseline)=='0dd25259867e776fbe94b7210a6987caea2fb87cbdb72ee4555ceea204addc39'
+baseline=base/'baseline/BEO_Voice_Studio_Lite_4.1.6_Update.zip'
+assert digest(baseline)=='56c49f5e705887e2100c65d8f48c3b37289d33e5e2d6ccf218583f0e770632df'
 test('FreshUpdaterRunner',work,baseline,previous)
-launch(previous,'4.1.5')
+launch(previous,'4.1.6')
 for folder in (previous,root):
     compile_test('Bench',folder,'/reference:'+str(folder/app),qa/'Bench.cs')
     test('Bench',folder)
@@ -185,7 +189,7 @@ run(previous/'UpgradeUI.exe',package,cwd=previous,timeout=65)
 run('powershell','-NoProfile','-Command',"""
 for($i=0;$i -lt 120;$i++){
     Start-Sleep -Milliseconds 500
-    $p=Get-Process V15VoiceStudio -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle.Contains('4.1.6') -and $_.Responding }
+    $p=Get-Process V15VoiceStudio -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle.Contains('4.1.7') -and $_.Responding }
     if($p){
         $handle=$p.Handle
         Start-Sleep -Seconds 3

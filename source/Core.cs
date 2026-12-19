@@ -163,7 +163,7 @@ public class KokoroEngine : IDisposable {
   if(Cancelled)throw new OperationCanceledException();
   if(Kind==EngineKind.Rvc){if(rvc==null)rvc=new RvcSpeech(this);return rvc.Generate(text,speed,output);}
   if(Kind==EngineKind.Qwen||Kind==EngineKind.Chatterbox||Kind==EngineKind.VieNeu){if(external==null)external=new ExternalSpeech(this);return external.Generate(text,speed,output);}
-  var pcm=KokoroSession.TryRun(this,text,speed);
+  int mapped=Speaker;string voiceBin=Kind==EngineKind.Kokoro?Mix417.Resolve(Root,Speaker,out mapped):"voices.bin";var pcm=KokoroSession.TryRun(this,text,speed,voiceBin,mapped);
   if(pcm!=null){if(!String.IsNullOrEmpty(output))pcm.Write(output);return pcm.TrimEdges();}
   // sherpa's command-line parser can lose non-ANSI characters on Windows.
   string model=VoiceFolder, modelFile=ModelFile;
@@ -180,8 +180,8 @@ public class KokoroEngine : IDisposable {
    else if(!root.Any(c=>c>127)){working=tmp;nativeOutput=leaf;}
    else nativeOutput=leaf;
   }
-  string args="--debug=0 --num-threads="+Threads+" --sid="+Speaker+" --speed="+speed.ToString("0.000",CultureInfo.InvariantCulture)+" --output-filename="+Q(nativeOutput)+" ";
-  if(Kind==EngineKind.Kokoro)args+="--kokoro-model="+Q(modelFile)+" --kokoro-voices="+Q(Path.Combine(model,"voices.bin"))+" --kokoro-tokens="+Q(Path.Combine(model,"tokens.txt"))+" --kokoro-data-dir="+Q(Path.Combine(model,"espeak-ng-data"))+" --kokoro-lexicon="+Q(Path.Combine(model,"lexicon-us-en.txt"))+" ";
+  string args="--debug=0 --num-threads="+Threads+" --sid="+mapped+" --speed="+speed.ToString("0.000",CultureInfo.InvariantCulture)+" --output-filename="+Q(nativeOutput)+" ";
+  if(Kind==EngineKind.Kokoro)args+="--kokoro-model="+Q(modelFile)+" --kokoro-voices="+Q(Path.Combine(model,voiceBin))+" --kokoro-tokens="+Q(Path.Combine(model,"tokens.txt"))+" --kokoro-data-dir="+Q(Path.Combine(model,"espeak-ng-data"))+" --kokoro-lexicon="+Q(Path.Combine(model,"lexicon-us-en.txt"))+" ";
   else if(Kind==EngineKind.Kitten)args+="--kitten-model="+Q(modelFile)+" --kitten-voices="+Q(Path.Combine(model,"voices.bin"))+" --kitten-tokens="+Q(Path.Combine(model,"tokens.txt"))+" --kitten-data-dir="+Q(Path.Combine(model,"espeak-ng-data"))+" ";
   else args+="--vits-noise-scale-w=0 --vits-model="+Q(modelFile)+" --vits-tokens="+Q(Path.Combine(model,"tokens.txt"))+" --vits-data-dir="+Q(Path.Combine(model,"espeak-ng-data"))+" ";
   args+=Q(text);

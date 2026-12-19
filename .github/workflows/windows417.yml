@@ -1,15 +1,37 @@
-name: Kokoro 417
+name: BEO 4.1.7 Windows regression
 on:
   push:
     branches: [lite-4.1.7]
+  workflow_dispatch:
 permissions:
   contents: read
   actions: read
 jobs:
   windows:
     runs-on: windows-2022
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python qa416/bank.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: BEO-Windows-416
+          run-id: 50474211456
+          github-token: ${{ github.token }}
+          path: baseline
+      - name: Build, launch, update and test Kokoro
+        shell: pwsh
+        run: python qa416/windows.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BEO-Windows-417
+          path: BEO_Voice_Studio_Lite_4.1.7_Update.zip
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-evidence-417
+          path: evidence
+          if-no-files-found: ignore

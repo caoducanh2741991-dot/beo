@@ -1,0 +1,5 @@
+BÉO Voice Studio Lite 4.1.7
+Thư viện giọng → Pha giọng US. Chọn hai giọng Mỹ khác nhau, chỉnh tỷ lệ, nhập một câu, nghe A, B và bản pha. Đặt tên rồi Lưu và dùng. Dùng nút yêu thích ở Tạo voice để đánh dấu.
+Tìm Mix US trong Thư viện để xem công thức. Đây là phối đặc trưng trước khi tổng hợp, không phải nhân bản giọng. Thử một đoạn ngắn trước khi chạy cả hàng đợi.
+UK dùng màu giọng Anh với bộ phát âm tiếng Anh Mỹ hiện có. Nicole HQ và Fidelity là các biến thể cộng đồng từ https://huggingface.co/dynafire/kokoro-evovoice-voices (Apache-2.0), chuyển tensor sang float32 thô. Mẫu giọng gốc từ https://huggingface.co/hexgrad/Kokoro-82M.
+Giọng riêng được lưu ở %LOCALAPPDATA%\V15VoiceStudio\mix417.xml. Không sửa model/voices.bin.
