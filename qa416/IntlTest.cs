@@ -25,6 +25,7 @@ class IntlTest {
    }
    f.Close();
   }
+  if(LongText.Parse("東京は晴れです。京都は雨です。").Count!=2)throw new Exception("Japanese segmentation");
   Console.WriteLine("PASS FR JP EN dropdown and fast synthesis");
  }
 }

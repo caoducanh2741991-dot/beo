@@ -164,6 +164,7 @@ public class KokoroEngine : IDisposable {
   if(Cancelled)throw new OperationCanceledException();
   if(Kind==EngineKind.Rvc){if(rvc==null)rvc=new RvcSpeech(this);return rvc.Generate(text,speed,output);}
   if(Kind==EngineKind.Qwen||Kind==EngineKind.Chatterbox||Kind==EngineKind.VieNeu){if(external==null)external=new ExternalSpeech(this);return external.Generate(text,speed,output);}
+  if(International&&DeviceMode=="auto")DeviceMode="cpu";
   if(Kind==EngineKind.Japanese)text=Intl418.Japanese(Root,text);
   int mapped=Speaker;string voiceBin=Kind==EngineKind.Kokoro?Mix417.Resolve(Root,Speaker,out mapped):Kind==EngineKind.French?Intl418.French(Root):"voices.bin";var pcm=KokoroSession.TryRun(this,text,speed,voiceBin,mapped);
   if(pcm!=null){if(!String.IsNullOrEmpty(output))pcm.Write(output);return pcm.TrimEdges();}

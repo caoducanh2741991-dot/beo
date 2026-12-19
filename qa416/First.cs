@@ -36,7 +36,7 @@ public static class First {
     var job=BatchJob.Load(path);words+=job.Cues.Sum(c=>c.Words);var opt=new RenderOptions{Prose=txt,Locked=!txt,WorkflowMode=1,Breathing=BreathMode.None,Punctuation=PunctuationMode.Auto,TwoVoices=pair,VoiceAKey=(jp?"JP:":fr?"FR:":"K:")+primary,VoiceBKey="K:4",ReportContext=new VoiceReportContext{SourcePath=path},CheckpointRoot=Path.Combine(dir,"scratch"+f)};
     var sw=Stopwatch.StartNew();
     using(var e=pair?(KokoroEngine)new TwoVoiceEngine(Voice(11),Voice(4),"K:11","K:4",job.Cues):Voice(primary)){
-     if(jp||fr){e.Kind=jp?EngineKind.Japanese:EngineKind.French;e.VoiceName=jp?"Kumo":"Siwis";}
+     if(jp||fr){e.Kind=jp?(EngineKind)9:(EngineKind)8;e.VoiceName=jp?"Kumo":"Siwis";}
      var r=WorkflowRunner.Run(job.Cues,e,opt,Path.Combine(dir,"out"+f+".wav"),1,null,(p,m)=>{});
      sw.Stop();elapsed+=sw.Elapsed.TotalSeconds;
      if(r.Error!=null)throw r.Error;
