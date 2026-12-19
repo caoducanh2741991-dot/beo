@@ -1,5 +1,5 @@
 using System;
-using System.IO;
+using System.IO;using System.Reflection;
 using System.Linq;
 using System.Text;
 using System.Net;
@@ -86,21 +86,32 @@ public static class Narration419 {
   if(File.Exists(Path.Combine(target,"model.onnx")))return;
   string tmp=Path.Combine(root,"source","tom-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(tmp);
   try{
-   Action<string,string> run=(exe,args)=>{
-    using(var p=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory,exe),args){WorkingDirectory=tmp,UseShellExecute=false,CreateNoWindow=true})){
-     if(!p.WaitForExit(240000)){p.Kill();throw new Exception("Đã hết thời gian chờ.");}
-     if(p.ExitCode!=0)throw new Exception("Không tải hoặc giải nén được Tom. Kiểm tra mạng và Windows tar.exe.");
-    }
-   };
    ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12;
    using(var client=new WebClient())client.DownloadFile(url,Path.Combine(tmp,"tom.tar.bz2"));
    Console.WriteLine("Tom archive downloaded");
    if(!String.Equals(StateFiles.Hash(Path.Combine(tmp,"tom.tar.bz2")),"3d8258ef8466b5d5f2cc46c06e1415d3d01c9cbaeed8b6d5b3d152073672472c",StringComparison.OrdinalIgnoreCase))throw new IOException("Sai SHA-256 gói Tom.");
-   run("tar.exe","-xf tom.tar.bz2");Console.WriteLine("Tom archive unpacked");
-   string model=Directory.GetFiles(tmp,"*.onnx",SearchOption.AllDirectories).Single();
-   var folder=Path.GetDirectoryName(model);
+   var lib=Assembly.LoadFrom(Path.Combine(root,"source","archive419","ICSharpCode.SharpZipLib.dll"));
+   string folder=Path.Combine(tmp,"tom");Directory.CreateDirectory(folder);
+   using(var input=File.OpenRead(Path.Combine(tmp,"tom.tar.bz2")))
+   using(var decoder=(Stream)Activator.CreateInstance(lib.GetType("ICSharpCode.SharpZipLib.BZip2.BZip2InputStream",true),new object[]{input}))
+   using(var r=new BinaryReader(decoder)){
+    for(int entries=0;entries<5000;entries++){
+     byte[] header=r.ReadBytes(512);
+     if(header.Length!=512||header[0]==0)break;
+     string file=Path.GetFileName(Encoding.UTF8.GetString(header,0,100).TrimEnd('\0'));
+     int size=Convert.ToInt32(Encoding.ASCII.GetString(header,124,12).Trim(' ','\0'),8);
+     if(size<0||size>100000000)throw new IOException("Lỗi kích thước gói Tom.");
+     string name=file.EndsWith(".onnx")?"model.onnx":file=="tokens.txt"?"tokens.txt":null;
+     using(var dest=name==null?Stream.Null:(Stream)File.Create(Path.Combine(folder,name))){
+      int left=size;
+      while(left>0){byte[] block=r.ReadBytes(Math.Min(left,65536));if(block.Length==0)throw new EndOfStreamException();dest.Write(block,0,block.Length);left-=block.Length;}
+     }
+     r.ReadBytes((512-size%512)%512);
+    }
+   }
+   if(!File.Exists(Path.Combine(folder,"model.onnx")))throw new IOException("Thiếu model Tom.");
    if(!File.Exists(Path.Combine(folder,"tokens.txt")))throw new Exception("Thiếu tokens Tom.");
-   if(Path.GetFileName(model)!="model.onnx")File.Move(model,Path.Combine(folder,"model.onnx"));
+
    Directory.Move(folder,target);
   }finally{try{Directory.Delete(tmp,true);}catch{}}
  }

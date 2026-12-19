@@ -4,7 +4,15 @@ def download(url,sha,file):
  sp.check_call(['curl.exe','--retry','3','-fsSL',url,'-o',str(file)])
  with file.open('rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()==sha
 def pack(base,payload):
- path=base/'mls419';path.mkdir(exist_ok=True)
+ import io,zipfile
+ lib=base/'ICSharpCode.SharpZipLib.dll'
+ with zipfile.ZipFile(io.BytesIO(sp.check_output(['curl.exe','-fsSL','--retry','3','https://api.nuget.org/v3-flatcontainer/sharpziplib/1.4.2/sharpziplib.1.4.2.nupkg']))) as z:
+  lib.write_bytes(z.read('lib/netstandard2.0/ICSharpCode.SharpZipLib.dll'))
+  lic=base/'SharpZipLib-LICENSE.txt'
+  lic.write_bytes(sp.check_output(['curl.exe','-fsSL','--retry','3','https://raw.githubusercontent.com/icsharpcode/SharpZipLib/v1.4.2/LICENSE.txt']))
+  payload['source/archive419/'+lic.name]=lic
+  payload['source/archive419/'+lib.name]=lib
+ path=base/'mls419' ;path.mkdir(exist_ok=True)
  url='https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/mls/medium/fr_FR-mls-medium.onnx'
  download(url,'0ed223f78466917f2bae05ee90096ce69ab1fdeb251f55590d0e7422d234e162',base/'raw.onnx')
  download(url+'.json','252b0b0a6e4cc4949e23eccb956f9c779986c32f934f2f7e2191e5fdc2edca61',path/'config.json')
