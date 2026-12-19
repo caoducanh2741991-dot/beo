@@ -120,12 +120,12 @@ public static class Narration419 {
  [DataContract]class Speaker{[DataMember]public string name;[DataMember]public Style[] styles;}
  [DataContract]class Style{[DataMember]public string name;[DataMember]public int id;}
  static byte[] Request(KokoroEngine e,int port,string path,byte[] post){
-  var r=(HttpWebRequest)WebRequest.Create("http://127.0.0.1:"+port+"/"+path);r.Proxy=null;r.AllowAutoRedirect=false;r.Timeout=path=="speakers"?3000:90000;r.ReadWriteTimeout=r.Timeout;
+  var r=(HttpWebRequest)WebRequest.Create("http://127.0.0.1:"+port+"/"+path);r.Proxy=null;r.AllowAutoRedirect=false;r.ServicePoint.Expect100Continue=false;r.ServicePoint.UseNagleAlgorithm=false;r.Timeout=path=="speakers"?3000:90000;r.ReadWriteTimeout=r.Timeout;
   try{
    using(var timer=new System.Threading.Timer(s=>{if(e.Cancelled)r.Abort();},null,50,100)){
     if(post!=null){r.Method="POST";r.ContentType="application/json";r.ContentLength=post.Length;if(post.Length>0)using(var stream=r.GetRequestStream())stream.Write(post,0,post.Length);}
     using(var response=r.GetResponse())using(var input=response.GetResponseStream())using(var data=new MemoryStream()){
-     var b=new byte[32768];int n;
+     if(input==null)return new byte[0];var b=new byte[32768];int n;
      while((n=input.Read(b,0,b.Length))>0){if(e.Cancelled)throw new OperationCanceledException();if(data.Length+n>67108864)throw new IOException("VOICEVOX trả về dữ liệu quá lớn.");data.Write(b,0,n);}
      return data.ToArray();
     }
@@ -149,16 +149,33 @@ public static class Narration419 {
   try{return GetSpeakers(e,port).Any(x=>x.name==jp[e.Speaker-900]&&x.styles!=null&&x.styles.Length>0);}
   catch{return false;}
  }
- public static Wave Japanese(KokoroEngine e,string text,double speed,string output){
-  int port=VoicevoxHost.Ensure(e);
-  var list=GetSpeakers(e,port);
-  string name=jp[e.Speaker-900];var voice=list.FirstOrDefault(x=>x.name==name);
-  if(voice==null||voice.styles.Length==0)throw new Exception("VOICEVOX chưa có "+name);
-  int id=(voice.styles.FirstOrDefault(x=>x.name=="ノーマル")??voice.styles[0]).id;
+ static int StyleId(KokoroEngine e,int port){
+  var list=GetSpeakers(e,port);string name=jp[e.Speaker-900];
+  var voice=list.FirstOrDefault(x=>x.name==name);
+  if(voice==null||voice.styles==null||voice.styles.Length==0)throw new Exception("VOICEVOX chưa có "+name);
+  return (voice.styles.FirstOrDefault(x=>x.name=="ノーマル")??voice.styles[0]).id;
+ }
+ static readonly object synthesisGate=new object();
+ // Official VOICEVOX 0.26.2 API: load just the chosen style, without synthesizing text.
+ public static bool Prepare(KokoroEngine e){lock(synthesisGate){
+  if(e.Cancelled)throw new OperationCanceledException();
+  int port=VoicevoxHost.Ensure(e),id=StyleId(e,port);
+  Request(e,port,"initialize_speaker?speaker="+id+"&skip_reinit=true",new byte[0]);
+  return true;
+ }}
+ public static bool Initialized(KokoroEngine e){lock(synthesisGate){
+  if(e.Cancelled)throw new OperationCanceledException();
+  int port=VoicevoxHost.Ensure(e),id=StyleId(e,port);
+  return Encoding.UTF8.GetString(Request(e,port,"is_initialized_speaker?speaker="+id,null)).Trim()=="true";
+ }}
+ public static Wave Japanese(KokoroEngine e,string text,double speed,string output){lock(synthesisGate){
+  if(e.Cancelled)throw new OperationCanceledException();
+  int port=VoicevoxHost.Ensure(e),id=StyleId(e,port);
+  string name=jp[e.Speaker-900];
   string query=Encoding.UTF8.GetString(Request(e,port,"audio_query?speaker="+id+"&text="+Uri.EscapeDataString(text),new byte[0]));
   query=System.Text.RegularExpressions.Regex.Replace(query,"(\"speedScale\"\\s*:\\s*)[0-9.]+",m=>m.Groups[1].Value+speed.ToString("0.000",CultureInfo.InvariantCulture));
   byte[] wav=Request(e,port,"synthesis?speaker="+id,Encoding.UTF8.GetBytes(query));
   var w=Wave.Read(wav).Resample(24000);if(!String.IsNullOrEmpty(output))w.Write(output);e.ReportDevice("VOICEVOX:"+name+" · localhost");return w.TrimEdges();
- }
+ }}
 }
 }

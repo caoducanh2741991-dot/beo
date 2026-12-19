@@ -22,7 +22,7 @@ class VoicevoxTests {
     if(args[0]=="external"){
      Speak(engine);Check(VoicevoxHost.ManagedPid==0,"external adopted");VoicevoxHost.Stop();Speak(engine);return 0;
     }
-    Speak(engine);int pid=VoicevoxHost.ManagedPid;Check(pid>0,"lazy start");int fetches=Narration419.SpeakerFetches;Speak(engine);Check(pid==VoicevoxHost.ManagedPid,"process reused");Check(Narration419.SpeakerFetches==fetches,"speaker metadata reused");
+    Check(Narration419.Prepare(engine)&&Narration419.Initialized(engine),"preload exact style");Speak(engine);int pid=VoicevoxHost.ManagedPid;Check(pid>0,"lazy start");int fetches=Narration419.SpeakerFetches;Speak(engine);Check(pid==VoicevoxHost.ManagedPid,"process reused");Check(Narration419.SpeakerFetches==fetches,"speaker metadata reused");
     Process.GetProcessById(pid).Kill();System.Threading.Thread.Sleep(800);Speak(engine);
     Check(VoicevoxHost.ManagedPid!=pid,"crash recovery");
     File.WriteAllText("vvpid",VoicevoxHost.ManagedPid.ToString());return 0;

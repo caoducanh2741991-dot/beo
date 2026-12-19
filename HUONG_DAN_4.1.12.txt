@@ -1,0 +1,8 @@
+BÉO VOICE STUDIO LITE · 4.1.12
+Cập nhật trực tiếp: Thiết lập → Cập nhật từ ZIP → chọn nguyên ZIP (không giải nén). Lưu phiên trước khi cập nhật; giữ nguyên dữ liệu/model đã cài.
+- Tối ưu lần gọi Kokoro đầu: gửi lệnh tạo đoạn đầu trong lúc model đang nạp, giảm lượt chờ IPC. Các giọng Piper Pháp giữ nguyên đường đọc thường trú của 4.1.11.
+- Thiết lập → Hiệu năng → Tự nạp trước Kokoro / VOICEVOX: tự nạp model đã chọn trong nền sau khi mở kịch bản và giữ lựa chọn ổn định. Không tạo đoạn âm thanh giả; không sửa dữ liệu hay lời. Chỉ khi máy có ít nhất 6 GB RAM hệ thống và còn 3 GB RAM trống, không ở Tiết kiệm, chế độ an toàn, hai giọng hoặc Kokoro GPU. Tắt tùy chọn nếu không muốn sử dụng RAM khi chuẩn bị kịch bản.
+- VOICEVOX tự nạp đúng style qua API nội bộ thay vì nạp tất cả model; vẫn giữ nguyên speaker, tốc độ đọc. Bộ chạy do BÉO quản lý áp dụng số luồng CPU trong thiết lập; không thay đổi tiến trình VOICEVOX mở bên ngoài.
+- Nút Nạp trước thủ công tiếp tục hỗ trợ giọng phù hợp. Nếu model đã được giải phóng, lần render tiếp theo vẫn tự nạp bình thường.
+- Giữ nguyên tốc độ đọc, tỷ lệ phối giọng, lời, timeline, dữ liệu hàng đợi và định dạng WAV.
+Nếu ứng dụng không mở: chạy V15VoiceStudio.exe --safe-mode (phiên tạm).

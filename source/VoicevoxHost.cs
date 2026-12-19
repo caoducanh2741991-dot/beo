@@ -21,7 +21,7 @@ public static class VoicevoxHost {
  public static bool Installed{get{try{return File.Exists(Executable)&&File.ReadAllText(Path.Combine(folder,"ready.sha256"))==sha&&Directory.Exists(Path.Combine(folder,"engine_internal"));}catch{return false;}}}
  static void Check(KokoroEngine e){if(e.Cancelled)throw new OperationCanceledException();}
  static void Download(string file,KokoroEngine e,Action<string> tell){
-  var request=(HttpWebRequest)WebRequest.Create(url);request.UserAgent="BeoVoice/4.1.11";request.Timeout=60000;request.ReadWriteTimeout=90000;
+  var request=(HttpWebRequest)WebRequest.Create(url);request.UserAgent="BeoVoice/4.1.12";request.Timeout=60000;request.ReadWriteTimeout=90000;
   ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12;
   using(var cancel=new System.Threading.Timer(s=>{if(e.Cancelled)request.Abort();},null,100,200))
   using(var response=request.GetResponse())
@@ -73,7 +73,7 @@ public static class VoicevoxHost {
  }
  static readonly object gate=new object();
  static Process child;
- static int port;
+ static int port,managedThreads;
  static IntPtr job;
  [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]static extern IntPtr CreateJobObject(IntPtr sa,string name);
  [DllImport("kernel32.dll",SetLastError=true)]static extern bool SetInformationJobObject(IntPtr job,int info,IntPtr data,uint size);
@@ -85,10 +85,11 @@ public static class VoicevoxHost {
  static void StopInternal(){
   if(job!=IntPtr.Zero){CloseHandle(job);job=IntPtr.Zero;}
   if(port!=0)Narration419.InvalidateSpeakers(port);
-  var p=child;child=null;port=0;
+  var p=child;child=null;port=0;managedThreads=0;
   if(p!=null){try{if(!p.WaitForExit(1200))p.Kill();}catch{}p.Dispose();}
  }
- static void Launch(){
+ static void Launch(int threads){
+  managedThreads=threads;
   var listener=new TcpListener(IPAddress.Loopback,0);listener.Start();try{port=((IPEndPoint)listener.LocalEndpoint).Port;}finally{listener.Stop();}
   // Windows x64 JOBOBJECT_EXTENDED_LIMIT_INFORMATION, KillOnJobClose.
   job=CreateJobObject(IntPtr.Zero,null);
@@ -97,24 +98,25 @@ public static class VoicevoxHost {
    Marshal.Copy(new byte[144],0,ptr,144);Marshal.WriteInt32(ptr,16,0x2000);
    if(job==IntPtr.Zero||!SetInformationJobObject(job,9,ptr,144))throw new System.ComponentModel.Win32Exception();
   }finally{Marshal.FreeHGlobal(ptr);}
-  child=Process.Start(new ProcessStartInfo(Executable,"--host 127.0.0.1 --port "+port){WorkingDirectory=folder,UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true,RedirectStandardOutput=true});
+  child=Process.Start(new ProcessStartInfo(Executable,"--host 127.0.0.1 --port "+port+" --cpu_num_threads "+threads){WorkingDirectory=folder,UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true,RedirectStandardOutput=true});
   if(!AssignProcessToJobObject(job,child.Handle))throw new System.ComponentModel.Win32Exception();
   child.BeginErrorReadLine();child.BeginOutputReadLine();
  }
  public static int Ensure(KokoroEngine e){
   lock(gate){
    Check(e);
-   if(child!=null&&!child.HasExited&&Narration419.Ready(e,port))return port;
+   int threads=Math.Max(1,Math.Min(Environment.ProcessorCount,Math.Min(8,e.Threads)));
+   if(child!=null&&!child.HasExited&&managedThreads==threads&&Narration419.Ready(e,port))return port;
    StopInternal();
    if(Narration419.Ready(e,50021))return 50021;
    if(!Installed)throw new IOException("Vào Thiết lập → Giọng và mẫu → Cài VOICEVOX CPU để dùng giọng Nhật này.");
    e.ReportActivity("Đang khởi động VOICEVOX trên máy…");
    try{
-    Launch();var clock=Stopwatch.StartNew();
+    Launch(threads);var clock=Stopwatch.StartNew();
     while(clock.Elapsed.TotalSeconds<120){
      Check(e);if(child.HasExited)throw new IOException("VOICEVOX đã thoát khi khởi động. Mã "+child.ExitCode);
      if(Narration419.Ready(e,port))return port;
-     Thread.Sleep(350);
+     Thread.Sleep(100);
     }
     throw new TimeoutException("VOICEVOX chưa sẵn sàng sau 120 giây.");
    }catch{StopInternal();throw;}
@@ -128,7 +130,7 @@ public partial class MainForm {
   var line=new Label{AutoSize=true,MaximumSize=new System.Drawing.Size(325,0),Text=VoicevoxHost.Installed?"Đã cài CPU 0.26.2 · tự chạy":"Chưa cài trong BÉO"};
   packs.Controls.Add(line);
   var install=Btn(VoicevoxHost.Installed?"Kiểm tra VOICEVOX":"Cài VOICEVOX CPU",async(s,e)=>{
-   if(busy)return;var button=(Button)s;var owner=new KokoroEngine{Root=root,Kind=EngineKind.Japanese,Speaker=900};active=owner;SetBusy(true);
+   if(busy)return;var button=(Button)s;var owner=new KokoroEngine{Root=root,Kind=EngineKind.Japanese,Speaker=900,Threads=CpuThreads()};active=owner;SetBusy(true);
    IProgress<string> progress=new Progress<string>(msg=>{if(active==owner)line.Text=status.Text=msg;});
    try{
     await Task.Run(()=>{VoicevoxHost.Install(owner,progress.Report);progress.Report("Đang kiểm tra bộ đọc…");return VoicevoxHost.Ensure(owner);});
@@ -137,7 +139,7 @@ public partial class MainForm {
    catch(Exception err){status.Text=line.Text="VOICEVOX · "+err.Message;}
    finally{button.Text=VoicevoxHost.Installed?"Kiểm tra VOICEVOX":"Cài VOICEVOX CPU";active=null;owner.Dispose();SetBusy(false);}
   },true);install.Name="installVoicevox";packs.Controls.Add(install);extraControls.Add(install);
-  var stop=Btn("Dừng VOICEVOX của BÉO",(s,e)=>{if(busy)return;VoicevoxHost.Stop();line.Text="Đã dừng phiên của BÉO. Tự chạy lại khi cần.";});
+  var stop=Btn("Dừng VOICEVOX của BÉO",(s,e)=>{if(busy)return;StopBackgroundWarm();VoicevoxHost.Stop();line.Text="Đã dừng phiên của BÉO. Tự chạy lại khi cần.";});
   stop.Name="stopVoicevox";extraControls.Add(stop);packs.Controls.Add(stop);
   packs.Controls.Add(Btn("Điều khoản VOICEVOX",(s,e)=>Process.Start("https://voicevox.hiroshiba.jp/term/")));
  }

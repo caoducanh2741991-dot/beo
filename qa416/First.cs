@@ -12,7 +12,7 @@ public static class First {
  }
  public static int Main(string[] args){
   try{
-   string mode=args[0];int n=Int32.Parse(args[1]);
+   string mode=args[0],label=args[0];bool warm=mode.StartsWith("warm");if(warm)mode=mode.Substring(4);int n=Int32.Parse(args[1]);
    string dir=Path.Combine(Root,"runs",Guid.NewGuid().ToString("N"));Directory.CreateDirectory(dir);
    if(mode=="soak"){
     var clock=Stopwatch.StartNew();int k=0;
@@ -25,7 +25,7 @@ public static class First {
     Console.WriteLine("RESULT soak "+clock.Elapsed+" requests="+k);return 0;
    }
    bool vv=mode.StartsWith("vv"),mls=mode.StartsWith("mls"),tom=mode.StartsWith("tom");bool jp=mode.StartsWith("jp")||vv,fr=mode.StartsWith("fr")||mls||tom;int primary=vv?900:mls?516:tom?650:jp?41:fr?30:mode=="mix"||mode=="mixsrt"?123670:11;bool txt=!mode.EndsWith("srt"),pair=mode=="pair";int files=mode=="batch"?10:1;
-   double elapsed=0,audio=0;int cues=0,words=0;
+   double elapsed=0,audio=0,prepareSeconds=0;int cues=0,words=0;
    for(int f=0;f<files;f++){
     var lines=new StringBuilder();
     for(int i=0;i<n;i++){
@@ -34,9 +34,19 @@ public static class First {
     }
     string path=Path.Combine(dir,"input"+f+(txt?".txt":".srt"));File.WriteAllText(path,lines.ToString(),new UTF8Encoding(false));
     var job=BatchJob.Load(path);words+=job.Cues.Sum(c=>c.Words);var opt=new RenderOptions{Prose=txt,Locked=!txt,WorkflowMode=1,Breathing=BreathMode.None,Punctuation=PunctuationMode.Auto,TwoVoices=pair,VoiceAKey=(jp?"JP:":fr?"FR:":"K:")+primary,VoiceBKey="K:4",ReportContext=new VoiceReportContext{SourcePath=path},CheckpointRoot=Path.Combine(dir,"scratch"+f)};
-    var sw=Stopwatch.StartNew();
     using(var e=pair?(KokoroEngine)new TwoVoiceEngine(Voice(11),Voice(4),"K:11","K:4",job.Cues):Voice(primary)){
      if(jp||fr){e.Kind=jp?(EngineKind)9:(EngineKind)8;e.VoiceName=jp?"Kumo":"Siwis";}
+     if(warm){
+      var prep=Stopwatch.StartNew();
+      if(vv){
+       var meth=typeof(Narration419).GetMethod("Prepare");
+       Check(meth!=null&&(bool)meth.Invoke(null,new object[]{e}),"voicevox preload");
+       var init=typeof(Narration419).GetMethod("Initialized");
+       Check(init!=null&&(bool)init.Invoke(null,new object[]{e}),"voicevox style initialized");
+      }else Check(KokoroSession.Prepare(e,"voices.bin")&&Counter("Requests")==0,"Kokoro preload");
+      prepareSeconds+=prep.Elapsed.TotalSeconds;
+     }
+     var sw=Stopwatch.StartNew();
      var r=WorkflowRunner.Run(job.Cues,e,opt,Path.Combine(dir,"out"+f+".wav"),1,null,(p,m)=>{});
      sw.Stop();elapsed+=sw.Elapsed.TotalSeconds;
      if(r.Error!=null)throw r.Error;
@@ -48,8 +58,8 @@ public static class First {
      Check(wav.Samples.Any(v=>Math.Abs((int)v)>100),"silent audio");
     }
    }
-   Console.WriteLine("BENCH "+version+" "+mode+" "+n+" files="+files+" cues="+cues+" words="+words+" sec="+elapsed.ToString("F3")+" audio="+audio.ToString("F2")+" loads="+Counter("Starts")+" pcm="+Counter("Requests"));
-   if(!vv&&(!(mls||tom)||version.StartsWith("4.1.11")))Check(Counter("Starts")==1&&Counter("Requests")>=n*files,"persistent session not used");
+   Console.WriteLine("BENCH "+version+" "+label+" "+n+" files="+files+" cues="+cues+" words="+words+" sec="+elapsed.ToString("F3")+" audio="+audio.ToString("F2")+" loads="+Counter("Starts")+" pcm="+Counter("Requests")+" prep="+prepareSeconds.ToString("F3"));
+   if(!vv)Check(Counter("Starts")==1&&Counter("Requests")>=n*files,"persistent session not used");
    return 0;
   }catch(Exception e){Console.WriteLine(e);return 1;}
  }
