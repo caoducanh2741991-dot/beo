@@ -1,0 +1,18 @@
+name: BEO 4.1.13 verified CUDA isolation
+on:
+  push:
+    branches: [qa-4.1.13-gpu]
+permissions:
+  contents: read
+jobs:
+  gpu:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python qa416/gpu_real413.py

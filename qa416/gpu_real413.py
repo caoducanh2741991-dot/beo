@@ -45,6 +45,6 @@ with os.add_dll_directory(str(gpu)),os.add_dll_directory(str(api)):
 sp.run(['cmd','/c','BUILD_APP_4113.cmd'],cwd=src,check=True)
 env=os.environ.copy();env['BEO_CUDA413']='1'
 run=sp.run([str(root/'V15VoiceStudio.exe'),'--kokoro416','2'],cwd=root,env=env,input=b'K'+(41624000).to_bytes(4,'little'),capture_output=True,timeout=60)
-print('CUDA child exit',run.returncode,run.stderr.decode('utf-8',errors='replace'),flush=True)
+print('CUDA child exit',run.returncode,repr(run.stderr),flush=True)
 assert run.returncode!=0 and b'CUDA' in run.stderr and not run.stdout.startswith((41624000).to_bytes(4,'little'))
 print('PASS real CUDA pack on a machine without NVIDIA GPU is rejected before model load',flush=True)
