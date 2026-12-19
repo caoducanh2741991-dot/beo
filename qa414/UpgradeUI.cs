@@ -6,7 +6,7 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using System.Windows.Automation;
+using System.Runtime.InteropServices;using System.Text;
 using System.Diagnostics;
 using System.Collections.Generic;
 using V15Voice;
@@ -14,26 +14,38 @@ public static class UpgradeUI {
  const string Sentence="Keep every word from this older Windows project.";
  static object Field(Form f,string k){return f.GetType().GetField(k,BindingFlags.NonPublic|BindingFlags.Instance).GetValue(f);}
  static IEnumerable<Control> Walk(Control c){yield return c; foreach(Control child in c.Controls)foreach(var x in Walk(child))yield return x;}
+ delegate bool EnumProc(IntPtr hwnd,IntPtr l);
+ [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc fn,IntPtr l);
+ [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h,EnumProc fn,IntPtr l);
+ [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out int pid);
+ [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,StringBuilder sb,int n);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h,StringBuilder sb,int n);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h,int msg,IntPtr w,string l);
+ [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h,int msg,IntPtr w,IntPtr l);
+ static string NameOf(IntPtr h,bool title=false){
+  var b=new StringBuilder(500);if(title)GetWindowText(h,b,500);else GetClassName(h,b,500);return b.ToString();
+ }
  static void Pick(string path){
+  int id=Process.GetCurrentProcess().Id;
   for(int i=0;i<80;i++){
    Thread.Sleep(250);
-   var dialog=AutomationElement.RootElement.FindFirst(TreeScope.Children,new AndCondition(
-      new PropertyCondition(AutomationElement.ProcessIdProperty,Process.GetCurrentProcess().Id),
-      new PropertyCondition(AutomationElement.ClassNameProperty,"#32770")));
-   if(dialog==null || !dialog.Current.Name.Contains("ZIP"))continue;
-   var edit=dialog.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"1148"));
-   if(edit==null)continue;
-   object value;
-   if(!edit.TryGetCurrentPattern(ValuePattern.Pattern,out value)){
-    edit=edit.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit));
-    if(edit==null)continue;
-    value=edit.GetCurrentPattern(ValuePattern.Pattern);
-   }
-   ((ValuePattern)value).SetValue(path);
-   var ok=dialog.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.AutomationIdProperty,"1"),new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button)));
-   if(ok==null)continue;
-   Console.WriteLine("PASS Selected ZIP inside native file dialog");
-   ((InvokePattern)ok.GetCurrentPattern(InvokePattern.Pattern)).Invoke();return;
+   IntPtr dialog=IntPtr.Zero,edit=IntPtr.Zero;
+   EnumWindows((h,l)=>{
+    int pid;GetWindowThreadProcessId(h,out pid);
+    if(pid==id&&IsWindowVisible(h)){
+     if(i==8)Console.WriteLine(NameOf(h)+" "+NameOf(h,true));
+     if(NameOf(h)=="#32770"&&NameOf(h,true).Contains("ZIP"))dialog=h;
+    }
+    return true;
+   },IntPtr.Zero);
+   if(dialog==IntPtr.Zero)continue;
+   EnumChildWindows(dialog,(h,l)=>{if(IsWindowVisible(h)&&NameOf(h)=="Edit")edit=h;return true;},IntPtr.Zero);
+   if(edit==IntPtr.Zero)continue;
+   SendMessage(edit,12,IntPtr.Zero,path);
+   Thread.Sleep(400);
+   Console.WriteLine("Selected ZIP in "+NameOf(dialog,true));
+   PostMessage(dialog,273,new IntPtr(1),IntPtr.Zero);return;
   }
   throw new Exception("Could not select ZIP in Windows dialog");
  }

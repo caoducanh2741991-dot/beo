@@ -1,3 +1,14 @@
+# BÉO Voice Studio Lite 4.1.4 · Nhánh kiểm thử Windows
+
+**Đây là mã nguồn 4.1.4.** Hai tệp EXE có sẵn ở thư mục gốc và các gói phát hành bên dưới vẫn thuộc bản 4.1.2. Không dùng ZIP tải từ nút Code để cập nhật ứng dụng.
+
+- Biên dịch ứng dụng bằng `source\BUILD_APP_414.cmd` trên Windows x64 có .NET Framework 4.x. Đầu ra là `build\V15VoiceStudio.exe`. Cần bộ giọng đã cài.
+- [Xem kết quả kiểm thử Windows theo commit](https://github.com/caoducanh2741991-dot/beo/actions/workflows/windows414.yml?query=branch%3Alite-4.1.4). Bộ thử dùng máy ảo tạm thời, tải Kokoro Portable 4.1.2 và xác minh SHA-256 trước khi thử nâng cấp. Không chạy bộ thử trên máy cá nhân đang dùng BÉO.
+- Gói ZIP thử chỉ được tạo trên máy kiểm thử. Bản cập nhật chính thức cần dùng **Thiết lập → Cập nhật từ ZIP**. Không đưa danh mục giọng giả trong `qa414/tests` vào bản phát hành.
+- [Ghi chú bàn giao gốc](qa414/README.md) mô tả trạng thái khi nhận ZIP. Các kịch bản đóng gói 4.1.2 cũ chưa dùng để phát hành 4.1.4.
+
+---
+
 # BÉO Voice Studio Lite 4.1.2
 
 **Tải ứng dụng tại [Releases · v4.1.2](https://github.com/caoducanh2741991-dot/beo/releases/tag/v4.1.2).**
@@ -41,3 +52,4 @@ và kiểm tra bản máy mới. CI chạy thủ công với quyền đọc, kh�
 phát hành. Mã nguồn, giấy phép, kiểm thử và bằng chứng được lưu trong repo.
 Các gói và phiên bản cũ còn trong tags/Releases. Giữ định danh EXE/cache
 `V15VoiceStudio` để tương thích với dữ liệu cũ.
+

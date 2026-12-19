@@ -9,6 +9,7 @@ work = Path(tempfile.mkdtemp(prefix='BEO QA 414 '))
 csc = Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 app, updater = 'V15VoiceStudio.exe', 'V15Updater.exe'
 def run(*args, cwd=work, timeout=120):
+    print("Running",Path(args[0]).name,flush=True)
     sp.run(list(map(str,args)),cwd=cwd,check=True,timeout=timeout)
 def digest(p):
     with p.open('rb') as f:
@@ -67,6 +68,13 @@ def check_ui(name):
     ui=work/name
     (ui/'validation').mkdir(parents=True)
     shutil.copy(qa/'tests/voice_profiles.tsv',ui)
+    (ui/'model/espeak-ng-data').mkdir(parents=True)
+    for item in ['model.onnx','tokens.txt','voices.bin','lexicon-us-en.txt']:
+        (ui/'model'/item).write_text('fixture')
+    (ui/'engine').mkdir()
+    stub=ui/'Guard.cs'
+    stub.write_text('class Guard {static void Main(){System.IO.File.WriteAllText(System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory,"../auto-tts-called"),"called");}}')
+    run(csc,'/nologo','/out:'+str(ui/'engine/sherpa-onnx-offline-tts.exe'),stub)
     compile_test(name,ui,*files,qa/'tests'/(name+'.cs'))
     test(name,ui)
 
@@ -112,15 +120,18 @@ smoke=work/'Fresh414.cs'
 smoke.write_text((src/'Fresh412Smoke.cs').read_text(encoding='utf-8-sig').replace('4.1.2','4.1.4'),encoding='utf-8')
 compile_test('Fresh412Smoke',root,'/reference:'+str(root/app),smoke)
 test('Fresh412Smoke',root,work/'proof')
+try:
+    compile_test('Timeline414',root,'/reference:'+str(root/app),qa/'Timeline414.cs')
+    test('Timeline414',root)
+except Exception as err:
+    print('Timeline test failed',err)
+    failures.append('Timeline414')
 # Repeat through the actual Settings button and native Windows file chooser.
 with zipfile.ZipFile(work/portable) as z:
     z.extractall(work/'Previous')
 previous=next((work/'Previous').rglob(app)).parent
 def ui_driver(folder):
-    wpf=csc.parent/'WPF'
-    compile_test('UpgradeUI',folder,'/reference:'+str(folder/app),
-                 *['/reference:'+str(wpf/(n+'.dll')) for n in ('UIAutomationClient','UIAutomationTypes','WindowsBase')],
-                 qa/'UpgradeUI.cs')
+    compile_test('UpgradeUI',folder,'/reference:'+str(folder/app),qa/'UpgradeUI.cs')
 ui_driver(previous)
 run(previous/'UpgradeUI.exe',package,cwd=previous,timeout=65)
 run('powershell','-NoProfile','-Command',"""
