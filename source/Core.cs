@@ -163,6 +163,8 @@ public class KokoroEngine : IDisposable {
   if(Cancelled)throw new OperationCanceledException();
   if(Kind==EngineKind.Rvc){if(rvc==null)rvc=new RvcSpeech(this);return rvc.Generate(text,speed,output);}
   if(Kind==EngineKind.Qwen||Kind==EngineKind.Chatterbox||Kind==EngineKind.VieNeu){if(external==null)external=new ExternalSpeech(this);return external.Generate(text,speed,output);}
+  var pcm=KokoroSession.TryRun(this,text,speed);
+  if(pcm!=null){if(!String.IsNullOrEmpty(output))pcm.Write(output);return pcm.TrimEdges();}
   // sherpa's command-line parser can lose non-ANSI characters on Windows.
   string model=VoiceFolder, modelFile=ModelFile;
   bool windows=Environment.OSVersion.Platform==PlatformID.Win32NT;
