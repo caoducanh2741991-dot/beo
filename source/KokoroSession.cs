@@ -33,15 +33,23 @@ public static class KokoroSession {
  [DllImport(dll,CallingConvention=CallingConvention.Cdecl)]static extern IntPtr SherpaOnnxOfflineTtsGenerate(IntPtr t,byte[] text,int speaker,float speed);
  [DllImport(dll,CallingConvention=CallingConvention.Cdecl)]static extern void SherpaOnnxDestroyOfflineTtsGeneratedAudio(IntPtr a);
  [DllImport(dll,CallingConvention=CallingConvention.Cdecl)]static extern void SherpaOnnxDestroyOfflineTts(IntPtr t);
- public static bool Compatible(string root){
-  string path=Path.Combine(root,"engine",dll);
-  return Environment.Is64BitProcess&&File.Exists(path)&&String.Equals(StateFiles.Hash(path),hash,StringComparison.OrdinalIgnoreCase);
+ static bool Match(string file,string expected){
+  try{return File.Exists(file)&&String.Equals(StateFiles.Hash(file),expected,StringComparison.OrdinalIgnoreCase);}
+  catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}
+ }
+ static string RuntimeFolder(string root){
+  if(!Environment.Is64BitProcess)return null;
+  // Prefer the supported installed pair. Legacy engines remain untouched.
+  foreach(string folder in new[]{Path.Combine(root,"engine"),Path.Combine(root,"source","kokoro416")})
+   if(Match(Path.Combine(folder,dll),hash)&&Match(Path.Combine(folder,"onnxruntime.dll"),"7F66F939A881BAF4F46A2216496798EDF4A1429878B646D12674AA62F27D8A25"))return folder;
+  return null;
  }
  public static int Child(int threads){
   try{
    string root=AppDomain.CurrentDomain.BaseDirectory;
-   if(threads<1||threads>64||!Compatible(root))return 2;
-   if(LoadLibraryEx(Path.Combine(root,"engine",dll),IntPtr.Zero,0x1100)==IntPtr.Zero)throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+   string folder=RuntimeFolder(root);
+   if(threads<1||threads>64||folder==null)return 2;
+   if(LoadLibraryEx(Path.Combine(folder,dll),IntPtr.Zero,0x1100)==IntPtr.Zero)throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
    Directory.SetCurrentDirectory(root);
    var strings=new System.Collections.Generic.List<IntPtr>();
    Func<string,IntPtr> arg=x=>{var p=Marshal.StringToHGlobalAnsi(x);strings.Add(p);return p;};
@@ -89,6 +97,7 @@ public static class KokoroSession {
  static DateTime last;
  public static volatile bool Enabled=true;
  public static int Starts,Requests;
+ public static volatile string LastDevice="";
  public static volatile string Status="Chưa nạp";
  static readonly Timer idle=new Timer(x=>{lock(gate){if(worker!=null&&(DateTime.UtcNow-last).TotalSeconds>=90)Close();}},null,5000,5000);
  static KokoroSession(){AppDomain.CurrentDomain.ProcessExit+=(s,e)=>{if(Monitor.TryEnter(gate))try{Close();}finally{Monitor.Exit(gate);}};}
@@ -122,7 +131,7 @@ public static class KokoroSession {
    try{
     if(worker==null||worker.HasExited||key!=id){
      Close();
-     if(!Compatible(root)){failed=id;Status="Dùng chế độ tương thích";return null;}
+     if(!File.Exists(Path.Combine(root,"engine",dll))&&!File.Exists(Path.Combine(root,"source","kokoro416",dll))){failed=id;Status="Dùng chế độ tương thích";return null;}
      var info=new ProcessStartInfo(Path.Combine(root,"V15VoiceStudio.exe"),"--kokoro416 "+e.Threads){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=root,RedirectStandardOutput=true,RedirectStandardInput=true,RedirectStandardError=true};
      worker=new Process{StartInfo=info};worker.ErrorDataReceived+=(sender,line)=>{if(line.Data!=null&&Environment.GetEnvironmentVariable("BEO_QA_LOG")=="1")Console.WriteLine("CHILD "+line.Data);};
      worker.Start();worker.BeginErrorReadLine();

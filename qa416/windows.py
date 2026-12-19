@@ -97,6 +97,10 @@ with zipfile.ZipFile(work/portable) as z:
 root=next((work/'Kokoro').rglob(app)).parent
 launch(root,'4.1.2')
 payload={app:build/app,updater:build/updater,**{'source/'+n:src/n for n in files+['Updater.cs','BUILD_APP_416.cmd','assets/V15VoiceStudio.ico']}}
+# Backward compatibility for users who only have the old command-line engine.
+for file in (root/'engine').iterdir():
+    if file.is_file() and (file.name.lower().startswith('license') or (file.suffix.lower()=='.dll' and file.name!='sherpa-onnx-cxx-api.dll')):
+        payload['source/kokoro416/'+file.name]=file
 payload['HUONG_DAN_4.1.6.txt']=base/'HUONG_DAN_4.1.6.txt'
 manifest=ET.Element('update',product='V15VoiceStudio',version='4.1.6',kind='core',space=str(sum(p.stat().st_size for p in payload.values())*3))
 package=base/'BEO_Voice_Studio_Lite_4.1.6_Update.zip'
@@ -214,7 +218,18 @@ if(!$p.CloseMainWindow() -or !$p.WaitForExit(15000) -or $p.ExitCode -ne 0){throw
 """,cwd=root)
 assert snapshot and all(digest(p)==v for p,v in snapshot.items())
 print('PASS safe mode left original profile XML intact')
+isolate('PowerTests')
+compile_test('PowerTests',root,'/reference:'+str(root/app),qa/'PowerTests.cs')
+test('PowerTests',root)
 compile_test('SessionChecks',root,'/reference:'+str(root/app),qa/'SessionChecks.cs')
 test('SessionChecks',root)
+# Simulate an old installation without the shared C library, in our temporary copy only.
+engine_dll=root/'engine'/'sherpa-onnx-c-api.dll'
+engine_dll.rename(work/'old-api.dll')
+try:
+    test('First',root,'txt','3')
+    print('PASS private CPU runtime on legacy installation')
+finally:
+    (work/'old-api.dll').rename(engine_dll)
 print('PACKAGE',digest(package),package.stat().st_size)
 
