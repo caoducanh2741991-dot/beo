@@ -1,0 +1,100 @@
+"""Run only in a disposable Windows CI workspace."""
+import os, sys, subprocess as sp, tempfile, hashlib, zipfile, shutil, re
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+base = Path(__file__).resolve().parents[1]
+src, qa = base/'source', base/'qa414'
+work = Path(tempfile.mkdtemp(prefix='BEO QA 414 '))
+csc = Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+app, updater = 'V15VoiceStudio.exe', 'V15Updater.exe'
+def run(*args, cwd=work, timeout=120):
+    sp.run(list(map(str,args)),cwd=cwd,check=True,timeout=timeout)
+def digest(p):
+    with p.open('rb') as f:
+        return hashlib.file_digest(f,'sha256').hexdigest()
+def launch(root,version):
+    run('powershell','-NoProfile','-Command',"""
+$ErrorActionPreference='Stop'
+$s=(New-Object -ComObject WScript.Shell).CreateShortcut("$pwd\\BEO.lnk")
+$s.TargetPath="$pwd\\V15VoiceStudio.exe"
+$s.WorkingDirectory=$pwd.Path
+$s.Save()
+$p=Start-Process "$pwd\\BEO.lnk" -PassThru
+try {
+  for($i=0; $i -lt 60; $i++){
+    Start-Sleep -Milliseconds 500
+    $p.Refresh()
+    if($p.HasExited){throw 'Exited before startup'}
+    if($p.MainWindowTitle.Contains('VERSION') -and $p.Responding){
+      Write-Host PASS $p.MainWindowTitle
+      if(!$p.CloseMainWindow() -or !$p.WaitForExit(12000) -or $p.ExitCode -ne 0){throw 'Close failed'}
+      exit 0
+    }
+  }
+  throw "Startup timeout $($p.MainWindowTitle)"
+} finally {
+  if(!$p.HasExited){$p.Kill()}
+  if(Test-Path "$env:TEMP\\BEO_Startup_414.txt"){Get-Content "$env:TEMP\\BEO_Startup_414.txt"}
+}
+""".replace('VERSION',version),cwd=root,timeout=60)
+def compile_test(name,root,*sources):
+    run(csc,'/nologo','/codepage:65001','/platform:x64','/main:'+name,
+        '/out:'+str(root/(name+'.exe')), *refs,*sources,cwd=src)
+def test(name,root,*args):
+    run(root/(name+'.exe'),*args,cwd=root,timeout=180)
+
+assert sys.platform=='win32'
+cmd=(src/'BUILD_APP_414.cmd').read_text()
+refs=re.findall(r'/reference:\S+',cmd)
+files=re.findall(r'\b\w+\.cs\b',cmd)
+assert len(set(files))==len(files)==63
+run('cmd','/c','BUILD_APP_414.cmd',cwd=src)
+build=base/'build'
+run(csc,'/nologo','/codepage:65001','/platform:x64','/target:winexe','/out:'+str(build/updater),
+    '/resource:assets/V15VoiceStudio.ico,V15VoiceStudio.Icon',*refs,'Updater.cs',cwd=src)
+for name in ['UpdaterTests','FreshUpdaterBaseTests']:
+    compile_test(name,work,'Updater.cs',name+'.cs')
+    test(name,work)
+for name in ['Lite412QueueUiTests','Lite412UiTests']:
+    ui=work/name
+    (ui/'validation').mkdir(parents=True)
+    shutil.copy(qa/'tests/voice_profiles.tsv',ui)
+    compile_test(name,ui,*files,qa/'tests'/(name+'.cs'))
+    test(name,ui)
+
+portable='BEO_Voice_Studio_4.1.2_Fresh_Kokoro_Portable.zip'
+run('curl.exe','-fLsS','--retry','3','-o',portable,
+    'https://github.com/caoducanh2741991-dot/beo/releases/download/v4.1.2/'+portable,timeout=420)
+assert digest(work/portable)=='e6313d5f3897aa16ae3596497d50cf7c2443ed0acca4e3efa65c4c40607f965d'
+with zipfile.ZipFile(work/portable) as z:
+    z.extractall(work/'Kokoro')
+root=next((work/'Kokoro').rglob(app)).parent
+launch(root,'4.1.2')
+payload={app:build/app,updater:build/updater,**{'source/'+n:src/n for n in files+['Updater.cs']}}
+manifest=ET.Element('update',product='V15VoiceStudio',version='4.1.4',kind='core')
+package=work/'QA-only.zip'
+with zipfile.ZipFile(package,'w',zipfile.ZIP_DEFLATED) as z:
+    for n,p in payload.items():
+        ET.SubElement(manifest,'file',path=n,size=str(p.stat().st_size),sha256=digest(p))
+        z.write(p,'payload/'+n)
+    z.writestr('manifest.xml',ET.tostring(manifest))
+for d in ['cache','clone','runtime','queue']:
+    p=root/d/'keep.txt'
+    p.parent.mkdir(exist_ok=True)
+    p.write_text('preserve')
+before={p:digest(p) for p in root.rglob('*') if p.is_file() and p.relative_to(root).as_posix() not in payload}
+compile_test('FreshUpdaterRunner',work,'/reference:'+str(root/updater),'FreshUpdaterRunner.cs')
+shutil.copy(root/updater,work)
+test('FreshUpdaterRunner',work,package,root)
+assert all(digest(root/n)==digest(p) for n,p in payload.items())
+assert all(digest(p)==h for p,h in before.items())
+print('PASS preserved',len(before),'old files')
+launch(root,'4.1.4')
+launch(root,'4.1.4')
+run(root/app,'--smoke-ui',cwd=root,timeout=60)
+assert (Path(tempfile.gettempdir())/'v15-ui.png').stat().st_size>0
+smoke=work/'Fresh414.cs'
+smoke.write_text((src/'Fresh412Smoke.cs').read_text(encoding='utf-8-sig').replace('4.1.2','4.1.4'),encoding='utf-8')
+compile_test('Fresh412Smoke',root,'/reference:'+str(root/app),smoke)
+test('Fresh412Smoke',root,work/'proof')
