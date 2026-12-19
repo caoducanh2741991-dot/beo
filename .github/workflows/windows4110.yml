@@ -14,6 +14,48 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: |
-          curl.exe -fsSL --retry 3 https://github.com/VOICEVOX/voicevox_engine/releases/download/0.26.2/voicevox_engine-windows-cpu-0.26.2.vvpp -o package.zip
-          python -c "import zipfile,os,hashlib;print('PROBE',os.stat('package.zip').st_size,open('package.zip','rb').read(8),hashlib.file_digest(open('package.zip','rb'),'sha256').hexdigest());z=zipfile.ZipFile('package.zip');print('PROBE',len(z.namelist()),sum(x.file_size for x in z.infolist()),[x for x in z.namelist() if x.endswith('run.exe')],max(map(len,z.namelist())),z.namelist()[:5])"
+      - uses: actions/download-artifact@v4
+        with:
+          name: BEO-Windows-419
+          run-id: 50481545897
+          github-token: ${{ github.token }}
+          path: baseline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -q onnx==1.17.0
+      - name: Build, launch, update and test Kokoro
+        shell: pwsh
+        run: python qa416/windows.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BEO-Windows-4110
+          path: BEO_Voice_Studio_Lite_4.1.10_Update.zip
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-evidence-4110
+          path: evidence
+          if-no-files-found: ignore
+  speech:
+    needs: windows
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-evidence-4110
+          path: evidence
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -q faster-whisper==1.2.1
+      - run: python qa416/transcribe.py
+        env:
+          HF_HUB_DISABLE_XET: '1'

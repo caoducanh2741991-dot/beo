@@ -1,0 +1,5 @@
+BÉO Voice Studio Lite 4.1.10 · VOICEVOX Engine Windows x64 CPU 0.26.2
+Vào Thiết lập → Giọng và mẫu → Cài VOICEVOX CPU. Cần mạng để tải lần đầu 1,99 GB và 4,6 GB trống trên ổ chứa %LOCALAPPDATA%. Cài riêng trong %LOCALAPPDATA%\V15VoiceStudio\voicevox. Không cần mở trình soạn thảo VOICEVOX.
+Vào Tạo voice → 日本語, chọn Aoyama Ryusei, Wakamatsu Akashi hoặc Kurono Takehiro. Lần đọc đầu BÉO tự mở bộ đọc nền. Giữ tiến trình cho các lần đọc tiếp theo. Nút Dừng VOICEVOX của BÉO giải phóng bộ nhớ. Khi đóng BÉO, phiên do BÉO quản lý cũng đóng. Phiên bạn mở sẵn ở 127.0.0.1:50021 được dùng lại và giữ nguyên.
+Nguồn https://github.com/VOICEVOX/voicevox_engine/releases/tag/0.26.2
+Khi xuất bản cần ghi nguồn theo giọng VOICEVOX:青山龍星, VOICEVOX:雀松朱司 hoặc VOICEVOX:玄野武宏. Xem https://voicevox.hiroshiba.jp/term/ và điều khoản riêng của từng nhân vật.

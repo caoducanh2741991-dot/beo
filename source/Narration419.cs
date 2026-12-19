@@ -74,7 +74,7 @@ public static class Narration419 {
  static readonly string[] labels={"Aoyama Ryusei","Wakamatsu Akashi","Kurono Takehiro"};
  public static void Add(VoiceCatalog c,string root){
   c.Add(Profile(Encode(8,4,82),"Ren"));c.Add(Profile(Encode(8,5,75),"Haru"));c.Add(Profile(Encode(8,7,85),"Sora"));
-  for(int i=0;i<3;i++)c.Add(new VoiceProfile{Key="VV:"+i,Speaker=900+i,Kind=EngineKind.Japanese,Name="JP · "+labels[i]+" · VOICEVOX:"+jp[i],Gender="Nam",Source="VOICEVOX:"+jp[i],Styles="Kể chuyện|Tài liệu / Thuyết minh|Bí ẩn / Dark curiosity",Description="Mở VOICEVOX trước khi đọc. Ghi nguồn VOICEVOX:"+jp[i]+" và kiểm tra điều khoản nhân vật."});
+  for(int i=0;i<3;i++)c.Add(new VoiceProfile{Key="VV:"+i,Speaker=900+i,Kind=EngineKind.Japanese,Name="JP · "+labels[i]+" · VOICEVOX:"+jp[i],Gender="Nam",Source="VOICEVOX:"+jp[i],Styles="Kể chuyện|Tài liệu / Thuyết minh|Bí ẩn / Dark curiosity",Description="Cài trong Thiết lập → Giọng và mẫu. BÉO tự khởi động. Ghi nguồn VOICEVOX:"+jp[i]+" và kiểm tra điều khoản nhân vật."});
   if(File.Exists(Path.Combine(root,"source","tom419","model.onnx")))c.Add(new VoiceProfile{Key="TOM:0",Speaker=650,Kind=EngineKind.French,Name="FR · Tom · Piper",Gender="Nam",Description="Français · Tom medium",Styles="Kể chuyện|Tài liệu / Thuyết minh",Source="Piper Tom · Tjiho"});
   foreach(int id in new[]{0,5,6,10,13,16,27,28,33,35,38,40}){
    c.Add(new VoiceProfile{Key="MLS:"+id,Speaker=500+id,Kind=EngineKind.French,Name="FR · MLS "+id.ToString("000")+" · Piper",Gender="Nam",Styles="Kể chuyện|Tài liệu / Thuyết minh|Bí ẩn / Dark curiosity",Source="Piper · MLS French, OpenSLR 94",Description="Giọng FR trầm · sàng lọc bằng cao độ. Cần gói MLS."});
@@ -119,8 +119,8 @@ public static class Narration419 {
  public static bool Mls(KokoroEngine e){return e.Kind==EngineKind.French&&((e.Speaker>=500&&e.Speaker<625)||e.Speaker==650);}
  [DataContract]class Speaker{[DataMember]public string name;[DataMember]public Style[] styles;}
  [DataContract]class Style{[DataMember]public string name;[DataMember]public int id;}
- static byte[] Request(KokoroEngine e,string path,byte[] post){
-  var r=(HttpWebRequest)WebRequest.Create("http://127.0.0.1:50021/"+path);r.Proxy=null;r.AllowAutoRedirect=false;r.Timeout=path=="speakers"?3000:90000;r.ReadWriteTimeout=r.Timeout;
+ static byte[] Request(KokoroEngine e,int port,string path,byte[] post){
+  var r=(HttpWebRequest)WebRequest.Create("http://127.0.0.1:"+port+"/"+path);r.Proxy=null;r.AllowAutoRedirect=false;r.Timeout=path=="speakers"?3000:90000;r.ReadWriteTimeout=r.Timeout;
   try{
    using(var timer=new System.Threading.Timer(s=>{if(e.Cancelled)r.Abort();},null,50,100)){
     if(post!=null){r.Method="POST";r.ContentType="application/json";r.ContentLength=post.Length;if(post.Length>0)using(var stream=r.GetRequestStream())stream.Write(post,0,post.Length);}
@@ -130,16 +130,26 @@ public static class Narration419 {
      return data.ToArray();
     }
    }
-  }catch(WebException ex){if(e.Cancelled)throw new OperationCanceledException();throw new IOException("Hãy mở VOICEVOX trên máy (cổng 50021), chờ nạp rồi thử lại. "+ex.Message);}
+  }catch(WebException ex){if(e.Cancelled)throw new OperationCanceledException();throw new IOException("Không kết nối được VOICEVOX. Kiểm tra trong Thiết lập → Giọng và mẫu. "+ex.Message);}
+ }
+ public static bool Ready(KokoroEngine e,int port){
+  try{
+   var r=(HttpWebRequest)WebRequest.Create("http://127.0.0.1:"+port+"/speakers");r.Proxy=null;r.AllowAutoRedirect=false;r.Timeout=1200;r.ReadWriteTimeout=1500;
+   using(var response=r.GetResponse())using(var stream=response.GetResponseStream()){
+    var list=(Speaker[])new DataContractJsonSerializer(typeof(Speaker[])).ReadObject(stream);
+    return list.Any(x=>x.name==jp[e.Speaker-900]&&x.styles!=null&&x.styles.Length>0);
+   }
+  }catch{return false;}
  }
  public static Wave Japanese(KokoroEngine e,string text,double speed,string output){
-  var list=(Speaker[])new DataContractJsonSerializer(typeof(Speaker[])).ReadObject(new MemoryStream(Request(e,"speakers",null)));
+  int port=VoicevoxHost.Ensure(e);
+  var list=(Speaker[])new DataContractJsonSerializer(typeof(Speaker[])).ReadObject(new MemoryStream(Request(e,port,"speakers",null)));
   string name=jp[e.Speaker-900];var voice=list.FirstOrDefault(x=>x.name==name);
   if(voice==null||voice.styles.Length==0)throw new Exception("VOICEVOX chưa có "+name);
   int id=(voice.styles.FirstOrDefault(x=>x.name=="ノーマル")??voice.styles[0]).id;
-  string query=Encoding.UTF8.GetString(Request(e,"audio_query?speaker="+id+"&text="+Uri.EscapeDataString(text),new byte[0]));
+  string query=Encoding.UTF8.GetString(Request(e,port,"audio_query?speaker="+id+"&text="+Uri.EscapeDataString(text),new byte[0]));
   query=System.Text.RegularExpressions.Regex.Replace(query,"(\"speedScale\"\\s*:\\s*)[0-9.]+",m=>m.Groups[1].Value+speed.ToString("0.000",CultureInfo.InvariantCulture));
-  byte[] wav=Request(e,"synthesis?speaker="+id,Encoding.UTF8.GetBytes(query));
+  byte[] wav=Request(e,port,"synthesis?speaker="+id,Encoding.UTF8.GetBytes(query));
   File.WriteAllBytes(output,wav);var w=Wave.Read(output).Resample(24000);w.Write(output);e.ReportDevice("VOICEVOX:"+name+" · localhost");return w.TrimEdges();
  }
 }

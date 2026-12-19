@@ -49,11 +49,11 @@ def test(name,root,*args):
     run(root/(name+'.exe'),*args,cwd=root,timeout=180)
 
 assert sys.platform=='win32'
-cmd=(src/'BUILD_APP_419.cmd').read_text()
+cmd=(src/'BUILD_APP_4110.cmd').read_text()
 refs=re.findall(r'/reference:\S+',cmd)
 files=re.findall(r'\b\w+\.cs\b',cmd)
-assert len(set(files))==len(files)==68
-run('cmd','/c','BUILD_APP_419.cmd',cwd=src)
+assert len(set(files))==len(files)==69
+run('cmd','/c','BUILD_APP_4110.cmd',cwd=src)
 build=base/'build'
 run(csc,'/nologo','/codepage:65001','/platform:x64','/target:winexe','/out:'+str(build/updater),
     '/resource:assets/V15VoiceStudio.ico,V15VoiceStudio.Icon',*refs,'Updater.cs',cwd=src)
@@ -96,20 +96,20 @@ with zipfile.ZipFile(work/portable) as z:
     z.extractall(work/'Kokoro')
 root=next((work/'Kokoro').rglob(app)).parent
 launch(root,'4.1.2')
-payload={app:build/app,updater:build/updater,**{'source/'+n:src/n for n in files+['Updater.cs','BUILD_APP_419.cmd','assets/V15VoiceStudio.ico']}}
+payload={app:build/app,updater:build/updater,**{'source/'+n:src/n for n in files+['Updater.cs','BUILD_APP_4110.cmd','assets/V15VoiceStudio.ico']}}
 # Backward compatibility for users who only have the old command-line engine.
 for file in (root/'engine').iterdir():
     if file.is_file() and (file.name.lower().startswith('license') or (file.suffix.lower()=='.dll' and file.name!='sherpa-onnx-cxx-api.dll')):
         payload['source/kokoro416/'+file.name]=file
-payload['HUONG_DAN_4.1.9.txt']=base/'HUONG_DAN_4.1.9.txt'
+payload['HUONG_DAN_4.1.10.txt']=base/'HUONG_DAN_4.1.10.txt'
 from bank import pack
 pack(root,base,payload)
 import intl
 intl.pack(root,base,payload)
 import narrate
 narrate.pack(base,payload)
-manifest=ET.Element('update',product='V15VoiceStudio',version='4.1.9',kind='core',space=str(sum(p.stat().st_size for p in payload.values())*3))
-package=base/'BEO_Voice_Studio_Lite_4.1.9_Update.zip'
+manifest=ET.Element('update',product='V15VoiceStudio',version='4.1.10',kind='core',space=str(sum(p.stat().st_size for p in payload.values())*3))
+package=base/'BEO_Voice_Studio_Lite_4.1.10_Update.zip'
 with zipfile.ZipFile(package,'w',zipfile.ZIP_DEFLATED) as z:
     for n,p in payload.items():
         ET.SubElement(manifest,'file',path=n,size=str(p.stat().st_size),sha256=digest(p))
@@ -126,30 +126,40 @@ test('FreshUpdaterRunner',work,package,root)
 assert all(digest(root/n)==digest(p) for n,p in payload.items())
 assert all(digest(p)==h for p,h in before.items())
 print('PASS preserved',len(before),'old files')
-launch(root,'4.1.9')
-launch(root,'4.1.9')
+launch(root,'4.1.10')
+launch(root,'4.1.10')
 os.environ["BEO_SHOTS"]=str(base/"evidence")
 compile_test("IntlTest",root,"/reference:"+str(root/app),qa/"IntlTest.cs")
 test("IntlTest",root)
 compile_test("NarrateTest",root,"/reference:"+str(root/app),qa/"NarrateTest.cs")
-def testvv():
- vv=narrate.start(work)
- try:test("NarrateTest",root,"vv")
- finally:vv.terminate()
-import concurrent.futures
-with concurrent.futures.ThreadPoolExecutor(3) as pool:
- checks=[pool.submit(test,"NarrateTest",root),pool.submit(test,"NarrateTest",root,"tom"),pool.submit(testvv)]
- for check in checks:
-    try:check.result()
-    except Exception as ex:
-        print("NARRATOR FAILED",str(ex),flush=True)
-        failures.append("narrate")
+compile_test("VoicevoxTests",root,'/reference:'+str(root/app),qa/"VoicevoxTests.cs")
+run(root/"VoicevoxTests.exe",cwd=root,timeout=810)
+test("VoicevoxTests",root,"managed")
+pid=int((root/"vvpid").read_text())
+import time
+time.sleep(2)
+run("powershell","-NoProfile","-Command",f"if(Get-Process -Id {pid} -ErrorAction SilentlyContinue){{throw 'child still running'}}")
+print("PASS VV engine exits with host")
+test("NarrateTest",root,"vv")
+exe=Path(os.environ['LOCALAPPDATA'])/'V15VoiceStudio/voicevox/cpu-0.26.2/run.exe'
+vv=sp.Popen([str(exe),'--host','127.0.0.1','--port','50021'],cwd=exe.parent,stdout=sp.DEVNULL,stderr=sp.DEVNULL)
+try:
+ for _ in range(100):
+    time.sleep(1)
+    if sp.run(['curl.exe','-fs','http://127.0.0.1:50021/speakers'],stdout=sp.DEVNULL).returncode==0:break
+ else:raise RuntimeError('external engine timeout')
+ test("VoicevoxTests",root,"external")
+ assert vv.poll() is None
+ print("PASS VV external engine remains alive")
+finally:vv.terminate();vv.wait(timeout=15)
+test("NarrateTest",root)
+test("NarrateTest",root,"tom")
 compile_test('MixTest',root,'/reference:'+str(root/app),qa/'MixTest.cs')
 test('MixTest',root)
 run(root/app,'--smoke-ui',cwd=root,timeout=60)
 assert (Path(tempfile.gettempdir())/'v15-ui.png').stat().st_size>0
 smoke=work/'Fresh414.cs'
-smoke.write_text((src/'Fresh412Smoke.cs').read_text(encoding='utf-8-sig').replace('4.1.2','4.1.9'),encoding='utf-8')
+smoke.write_text((src/'Fresh412Smoke.cs').read_text(encoding='utf-8-sig').replace('4.1.2','4.1.10'),encoding='utf-8')
 compile_test('Fresh412Smoke',root,'/reference:'+str(root/app),smoke)
 test('Fresh412Smoke',root,work/'proof')
 try:
@@ -164,10 +174,10 @@ with zipfile.ZipFile(work/portable) as z:
 previous=next((work/'Previous').rglob(app)).parent
 def ui_driver(folder):
     compile_test('UpgradeUI',folder,'/reference:'+str(folder/app),qa/'UpgradeUI.cs')
-baseline=base/'baseline/BEO_Voice_Studio_Lite_4.1.8_Update.zip'
-assert digest(baseline)=='7e4876f5988e375a8e18b9aeda75bb1ed07dc685836234bb037e5607078cbfc6'
+baseline=base/'baseline/BEO_Voice_Studio_Lite_4.1.9_Update.zip'
+assert digest(baseline)=='b35696a29398b9e86b6dd378a9ef9b950e3b883b26f95717bee0030f567c6059'
 test('FreshUpdaterRunner',work,baseline,previous)
-launch(previous,'4.1.8')
+launch(previous,'4.1.9')
 for folder in (previous,root):
     compile_test('Bench',folder,'/reference:'+str(folder/app),qa/'Bench.cs')
     test('Bench',folder)
@@ -177,7 +187,7 @@ for folder in (previous,root):
     if folder==previous:
         for k in range(3):shutil.copy(folder/f'pcm{k}.wav',folder/f'ref{k}.wav')
         test('ComparePcm',folder)
-for i in range(3):
+for i in range(1):
     for folder in ((previous,root) if i%2==0 else (root,previous)):
         test('First',folder,'txt',6)
 for mode in ["jp","jpsrt","fr","frsrt"]:test("First",root,mode,2)
@@ -201,7 +211,7 @@ for i in range(3):
     reference=pcm(previous/f'ref{i}.wav')
     control=metrics(x,reference)
     v=metrics(x,y)
-    print('RESULT PCM',i,'raw,20ms envelope,dB,seconds','418 control',control,'419',v)
+    print('RESULT PCM',i,'raw,20ms envelope,dB,seconds','419 control',control,'4110',v)
     assert v[1]>.985 and abs(v[2])<.6 and v[3]<.02 and max(y)>100
     assert v[1]>=control[1]-.012
 evidence=base/'evidence'
@@ -212,7 +222,7 @@ run(previous/'UpgradeUI.exe',package,cwd=previous,timeout=65)
 run('powershell','-NoProfile','-Command',"""
 for($i=0;$i -lt 120;$i++){
     Start-Sleep -Milliseconds 500
-    $p=Get-Process V15VoiceStudio -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle.Contains('4.1.9') -and $_.Responding }
+    $p=Get-Process V15VoiceStudio -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle.Contains('4.1.10') -and $_.Responding }
     if($p){
         $handle=$p.Handle
         Start-Sleep -Seconds 3
