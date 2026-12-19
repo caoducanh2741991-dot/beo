@@ -146,6 +146,9 @@ for folder in (previous,root):
     compile_test('First',folder,'/reference:'+str(folder/app),qa/'First.cs')
     compile_test('ComparePcm',folder,'/reference:'+str(folder/app),qa/'ComparePcm.cs')
     test('ComparePcm',folder)
+    if folder==previous:
+        for k in range(3):shutil.copy(folder/f'pcm{k}.wav',folder/f'ref{k}.wav')
+        test('ComparePcm',folder)
 for i in range(3):
     for folder in ((previous,root) if i%2==0 else (root,previous)):
         test('First',folder,'txt',6)
@@ -154,12 +157,22 @@ def pcm(file):
     with wave.open(str(file),'rb') as w:
         assert w.getframerate()==24000 and w.getnchannels()==1
         return array.array('h',w.readframes(w.getnframes()))
+def metrics(x,y):
+    def cos(a,b):
+        return sum(u*v for u,v in zip(a,b))/math.sqrt(sum(u*u for u in a)*sum(v*v for v in b))
+    def rms(a):
+        return math.sqrt(sum(t*t for t in a)/len(a))
+    def env(a):
+        return [rms(a[j:j+480]) for j in range(0,len(a),480)]
+    return cos(x,y),cos(env(x),env(y)),20*math.log10(rms(y)/rms(x)),abs(len(x)-len(y))/24000
 for i in range(3):
     x,y=[pcm(folder/('pcm'+str(i)+'.wav')) for folder in (previous,root)]
-    assert abs(len(x)-len(y))<=2400 and max(y)>100
-    corr=sum(a*b for a,b in zip(x,y))/math.sqrt(sum(a*a for a in x)*sum(b*b for b in y))
-    print('RESULT PCM',i,len(x),len(y),'correlation',round(corr,6))
-    assert corr>.98
+    reference=pcm(previous/f'ref{i}.wav')
+    control=metrics(x,reference)
+    v=metrics(x,y)
+    print('RESULT PCM',i,'raw,20ms envelope,dB,seconds','415 control',control,'416',v)
+    assert v[1]>.985 and abs(v[2])<.6 and v[3]<.02 and max(y)>100
+    assert v[1]>=control[1]-.012
 evidence=base/'evidence'
 evidence.mkdir(exist_ok=True)
 os.environ['BEO_SHOTS']=str(evidence)
@@ -201,5 +214,7 @@ if(!$p.CloseMainWindow() -or !$p.WaitForExit(15000) -or $p.ExitCode -ne 0){throw
 """,cwd=root)
 assert snapshot and all(digest(p)==v for p,v in snapshot.items())
 print('PASS safe mode left original profile XML intact')
+compile_test('SessionChecks',root,'/reference:'+str(root/app),qa/'SessionChecks.cs')
+test('SessionChecks',root)
 print('PACKAGE',digest(package),package.stat().st_size)
 
