@@ -16,8 +16,6 @@ public partial class MainForm {
   deviceStatus.Text="Kokoro / LibriTTS / Kitten / Piper: gói GPU ONNX. Qwen / Chatterbox: gói GPU CUDA 12.4. Adam RVC cần cả hai gói; index chạy CPU. Mỗi gói chỉ cài một lần.";deviceStatus.AutoSize=true;deviceStatus.MaximumSize=new Size(320,0);deviceStatus.ForeColor=muted;panel.Controls.Add(deviceStatus);
   panel.Controls.Add(Btn("Kiểm tra GPU / VRAM",async(s,e)=>await ProbeDevice()));
   panel.Controls.Add(Btn("Thử giọng đang chọn trên GPU",async(s,e)=>await ProbeVoiceGpu()));
-  AddLabel(panel,"CẬP NHẬT ỨNG DỤNG",true);panel.Controls.Add(Btn("Cập nhật từ ZIP",(s,e)=>ChooseUpdate()));
-  AddLabel(panel,"Chọn ZIP ứng dụng hoặc phần 01 của gói GPU. Đặt đủ các ZIP GPU cạnh nhau. App lưu phiên, đóng và mở lại sau khi cập nhật.",false);
  }
  async Task ProbeDevice(){if(busy)return;SetBusy(true);ShowDevice("Đang kiểm tra CUDA trên máy…");try{
   string selected=SelectedDevice();string result=await Task.Run(()=>{
@@ -27,6 +25,18 @@ public partial class MainForm {
  }catch(Exception e){ShowDevice(e.Message+"\nGPU ONNX: "+(NativeGpu.Installed(root)?"đã cài · có thể thử giọng ONNX riêng":"chưa cài"));}finally{SetBusy(false);}}
  async Task ProbeVoiceGpu(){if(busy)return;string folder=Path.Combine(Path.GetTempPath(),"V15_gpu_test_"+Guid.NewGuid().ToString("N"));try{active=NewEngine();active.DeviceMode="gpu";active.CheckFiles();SetBusy(true);Directory.CreateDirectory(folder);ShowDevice("Đang tạo câu thử bằng GPU cho giọng đang chọn…");var wave=await Task.Run(()=>active.Generate(VietnameseSelected?"Đây là câu thử giọng tiếng Việt trên bộ xử lý đồ họa.":"This is a short test of the selected voice on the GPU.",1,Path.Combine(folder,"probe.wav")));ShowDevice(active.DeviceInfo+" · mẫu "+wave.Duration.ToString("0.00")+" giây");}catch(OperationCanceledException){ShowDevice("Đã dừng thử GPU.");}catch(Exception e){ShowDevice(e.Message);}finally{if(active!=null)active.Dispose();active=null;try{if(Directory.Exists(folder))Directory.Delete(folder,true);}catch{}SetBusy(false);}}
  void ChooseUpdate(){if(busy)return;using(var d=new OpenFileDialog{Filter="Gói cập nhật BÉO Voice Studio|*.zip",Title="Chọn ZIP cập nhật hoặc phần 01 của gói GPU"})if(d.ShowDialog()==DialogResult.OK)try{
+  using(var z=System.IO.Compression.ZipFile.OpenRead(d.FileName)){
+   var manifest=z.GetEntry("manifest.xml");
+   if(manifest==null||manifest.Length>16777216)throw new Exception("Chọn ZIP cập nhật gốc có manifest.xml. Nếu là gói cứu hộ, giải nén lớp ngoài và chạy trình cập nhật đi kèm.");
+   using(var st=manifest.Open())using(var rd=System.Xml.XmlReader.Create(st,new System.Xml.XmlReaderSettings{DtdProcessing=System.Xml.DtdProcessing.Prohibit,XmlResolver=null,MaxCharactersInDocument=16777216})){
+    var m=System.Xml.Linq.XElement.Load(rd);
+    if((string)m.Attribute("kind")=="core"){
+     Version ver;
+     if(!Version.TryParse((string)m.Attribute("version"),out ver)||ver<new Version(BEO.BeoBrand.Version))throw new Exception("Phiên bản này cũ hơn ứng dụng đang chạy.");
+     if(z.GetEntry("payload/V15VoiceStudio.exe")==null||z.GetEntry("payload/V15Updater.exe")==null)throw new Exception("Gói cập nhật thiếu tệp chạy.");
+    }
+   }
+  }
   if(!File.Exists(Path.Combine(root,"V15Updater.exe")))throw new Exception("Thiếu công cụ cập nhật. Dùng CAP_NHAT.cmd trong ZIP lần đầu.");
   SaveSession();string folder=Path.Combine(Path.GetTempPath(),"V15_update_runner_"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder);string updater=Path.Combine(folder,"V15Updater.exe");File.Copy(Path.Combine(root,"V15Updater.exe"),updater);
   Process.Start(new ProcessStartInfo(updater,"--zip "+KokoroEngine.Q(d.FileName)+" --target "+KokoroEngine.Q(root)+" --parent "+Process.GetCurrentProcess().Id+" --restart"){UseShellExecute=false});Close();

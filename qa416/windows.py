@@ -1,0 +1,204 @@
+"""Run only in a disposable Windows CI workspace."""
+import os, sys, subprocess as sp, tempfile, hashlib, zipfile, shutil, re
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+if os.environ.get('GITHUB_ACTIONS')!='true' or os.environ.get('RUNNER_ENVIRONMENT')!='github-hosted':
+    raise RuntimeError('Only on disposable GitHub runners')
+base = Path(__file__).resolve().parents[1]
+src, qa = base/'source', base/'qa416'
+work = Path(tempfile.mkdtemp(prefix='BEO QA 416 '))
+csc = Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+app, updater = 'V15VoiceStudio.exe', 'V15Updater.exe'
+def run(*args, cwd=work, timeout=120):
+    print("Running",Path(args[0]).name,flush=True)
+    sp.run(list(map(str,args)),cwd=cwd,check=True,timeout=timeout)
+def digest(p):
+    with p.open('rb') as f:
+        return hashlib.file_digest(f,'sha256').hexdigest()
+def launch(root,version):
+    run('powershell','-NoProfile','-Command',"""
+$ErrorActionPreference='Stop'
+$s=(New-Object -ComObject WScript.Shell).CreateShortcut("$pwd\\BEO.lnk")
+$s.TargetPath="$pwd\\V15VoiceStudio.exe"
+$s.WorkingDirectory=$pwd.Path
+$s.Save()
+$p=Start-Process "$pwd\\BEO.lnk" -PassThru
+try {
+  for($i=0; $i -lt 60; $i++){
+    Start-Sleep -Milliseconds 500
+    $p.Refresh()
+    if($p.HasExited){throw 'Exited before startup'}
+    if($p.MainWindowTitle.Contains('VERSION') -and $p.Responding){
+      Write-Host PASS $p.MainWindowTitle
+      if(!$p.CloseMainWindow() -or !$p.WaitForExit(12000) -or $p.ExitCode -ne 0){throw 'Close failed'}
+      exit 0
+    }
+  }
+  throw "Startup timeout $($p.MainWindowTitle)"
+} finally {
+  if(!$p.HasExited){$p.Kill()}
+  if(Test-Path "$env:TEMP\\BEO_Startup_416.txt"){Get-Content "$env:TEMP\\BEO_Startup_416.txt"}
+}
+""".replace('VERSION',version),cwd=root,timeout=60)
+def compile_test(name,root,*sources):
+    run(csc,'/nologo','/codepage:65001','/platform:x64','/main:'+name,
+        '/out:'+str(root/(name+'.exe')), *refs,*sources,cwd=src)
+def test(name,root,*args):
+    run(root/(name+'.exe'),*args,cwd=root,timeout=180)
+
+assert sys.platform=='win32'
+cmd=(src/'BUILD_APP_416.cmd').read_text()
+refs=re.findall(r'/reference:\S+',cmd)
+files=re.findall(r'\b\w+\.cs\b',cmd)
+assert len(set(files))==len(files)==65
+run('cmd','/c','BUILD_APP_416.cmd',cwd=src)
+build=base/'build'
+run(csc,'/nologo','/codepage:65001','/platform:x64','/target:winexe','/out:'+str(build/updater),
+    '/resource:assets/V15VoiceStudio.ico,V15VoiceStudio.Icon',*refs,'Updater.cs',cwd=src)
+shutil.copy(build/app,work)
+for name in ['UpdaterTests','FreshUpdaterBaseTests']:
+    compile_test(name,work,'Updater.cs',name+'.cs')
+    test(name,work)
+failures=[]
+def isolate(name):
+    state=Path(os.environ['LOCALAPPDATA'])/'V15VoiceStudio'
+    if state.exists():
+        shutil.move(str(state),str(work/('state-before-'+name)))
+def check_ui(name):
+    isolate(name)
+    ui=work/name
+    (ui/'validation').mkdir(parents=True)
+    shutil.copy(qa/'tests/voice_profiles.tsv',ui)
+    (ui/'model/espeak-ng-data').mkdir(parents=True)
+    for item in ['model.onnx','tokens.txt','voices.bin','lexicon-us-en.txt']:
+        (ui/'model'/item).write_text('fixture')
+    (ui/'engine').mkdir()
+    stub=ui/'Guard.cs'
+    stub.write_text('class Guard {static void Main(){System.IO.File.WriteAllText(System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory,"../auto-tts-called"),"called");}}')
+    run(csc,'/nologo','/out:'+str(ui/'engine/sherpa-onnx-offline-tts.exe'),stub)
+    compile_test(name,ui,*files,qa/'tests'/(name+'.cs'))
+    test(name,ui)
+
+for name in ['Lite412QueueUiTests','Lite412UiTests']:
+    try:
+        check_ui(name)
+    except Exception as err:
+        print('UI FAILED',name,err,flush=True)
+        failures.append(name)
+isolate('Kokoro')
+portable='BEO_Voice_Studio_4.1.2_Fresh_Kokoro_Portable.zip'
+run('curl.exe','-fLsS','--retry','3','-o',portable,
+    'https://github.com/caoducanh2741991-dot/beo/releases/download/v4.1.2/'+portable,timeout=420)
+assert digest(work/portable)=='e6313d5f3897aa16ae3596497d50cf7c2443ed0acca4e3efa65c4c40607f965d'
+with zipfile.ZipFile(work/portable) as z:
+    z.extractall(work/'Kokoro')
+root=next((work/'Kokoro').rglob(app)).parent
+launch(root,'4.1.2')
+payload={app:build/app,updater:build/updater,**{'source/'+n:src/n for n in files+['Updater.cs','BUILD_APP_416.cmd','assets/V15VoiceStudio.ico']}}
+payload['HUONG_DAN_4.1.6.txt']=base/'HUONG_DAN_4.1.6.txt'
+manifest=ET.Element('update',product='V15VoiceStudio',version='4.1.6',kind='core',space=str(sum(p.stat().st_size for p in payload.values())*3))
+package=base/'BEO_Voice_Studio_Lite_4.1.6_Update.zip'
+with zipfile.ZipFile(package,'w',zipfile.ZIP_DEFLATED) as z:
+    for n,p in payload.items():
+        ET.SubElement(manifest,'file',path=n,size=str(p.stat().st_size),sha256=digest(p))
+        z.write(p,'payload/'+n)
+    z.writestr('manifest.xml',ET.tostring(manifest))
+for d in ['cache','clone','runtime','queue']:
+    p=root/d/'keep.txt'
+    p.parent.mkdir(exist_ok=True)
+    p.write_text('preserve')
+before={p:digest(p) for p in root.rglob('*') if p.is_file() and p.relative_to(root).as_posix() not in payload}
+compile_test('FreshUpdaterRunner',work,'/reference:'+str(root/updater),'FreshUpdaterRunner.cs')
+shutil.copy(root/updater,work)
+test('FreshUpdaterRunner',work,package,root)
+assert all(digest(root/n)==digest(p) for n,p in payload.items())
+assert all(digest(p)==h for p,h in before.items())
+print('PASS preserved',len(before),'old files')
+launch(root,'4.1.6')
+launch(root,'4.1.6')
+run(root/app,'--smoke-ui',cwd=root,timeout=60)
+assert (Path(tempfile.gettempdir())/'v15-ui.png').stat().st_size>0
+smoke=work/'Fresh414.cs'
+smoke.write_text((src/'Fresh412Smoke.cs').read_text(encoding='utf-8-sig').replace('4.1.2','4.1.6'),encoding='utf-8')
+compile_test('Fresh412Smoke',root,'/reference:'+str(root/app),smoke)
+test('Fresh412Smoke',root,work/'proof')
+try:
+    compile_test('Timeline414',root,'/reference:'+str(root/app),qa/'Timeline414.cs')
+    test('Timeline414',root)
+except Exception as err:
+    print('Timeline test failed',err)
+    failures.append('Timeline414')
+# Repeat through the actual Settings button and native Windows file chooser.
+with zipfile.ZipFile(work/portable) as z:
+    z.extractall(work/'Previous')
+previous=next((work/'Previous').rglob(app)).parent
+def ui_driver(folder):
+    compile_test('UpgradeUI',folder,'/reference:'+str(folder/app),qa/'UpgradeUI.cs')
+baseline=base/'baseline/BEO_Voice_Studio_Lite_4.1.5_Update.zip'
+assert digest(baseline)=='0dd25259867e776fbe94b7210a6987caea2fb87cbdb72ee4555ceea204addc39'
+test('FreshUpdaterRunner',work,baseline,previous)
+launch(previous,'4.1.5')
+for folder in (previous,root):
+    compile_test('Bench',folder,'/reference:'+str(folder/app),qa/'Bench.cs')
+    test('Bench',folder)
+    compile_test('First',folder,'/reference:'+str(folder/app),qa/'First.cs')
+    compile_test('ComparePcm',folder,'/reference:'+str(folder/app),qa/'ComparePcm.cs')
+    test('ComparePcm',folder)
+for i in range(3):
+    for folder in ((previous,root) if i%2==0 else (root,previous)):
+        test('First',folder,'txt',6)
+import wave,array,math
+def pcm(file):
+    with wave.open(str(file),'rb') as w:
+        assert w.getframerate()==24000 and w.getnchannels()==1
+        return array.array('h',w.readframes(w.getnframes()))
+for i in range(3):
+    x,y=[pcm(folder/('pcm'+str(i)+'.wav')) for folder in (previous,root)]
+    assert abs(len(x)-len(y))<=2400 and max(y)>100
+    corr=sum(a*b for a,b in zip(x,y))/math.sqrt(sum(a*a for a in x)*sum(b*b for b in y))
+    print('RESULT PCM',i,len(x),len(y),'correlation',round(corr,6))
+    assert corr>.98
+evidence=base/'evidence'
+evidence.mkdir(exist_ok=True)
+os.environ['BEO_SHOTS']=str(evidence)
+ui_driver(previous)
+run(previous/'UpgradeUI.exe',package,cwd=previous,timeout=65)
+run('powershell','-NoProfile','-Command',"""
+for($i=0;$i -lt 120;$i++){
+    Start-Sleep -Milliseconds 500
+    $p=Get-Process V15VoiceStudio -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle.Contains('4.1.6') -and $_.Responding }
+    if($p){
+        $handle=$p.Handle
+        Start-Sleep -Seconds 3
+        $p.Refresh()
+        if($p.HasExited -or !$p.Responding){throw 'Not responsive after update'}
+        Write-Host PASS Auto-restarted $p.MainWindowTitle
+        if(!$p.CloseMainWindow()){throw 'Window refused close'}
+        if(!$p.WaitForExit(25000)){throw 'Close timeout'}
+        Write-Host Exit $p.ExitCode
+        if($p.ExitCode -ne 0){throw 'Bad exit code'}
+        exit 0
+    }
+}
+Get-Process V15* | Format-Table Name,MainWindowTitle
+throw 'Automatic relaunch failed'
+""",cwd=previous,timeout=90)
+assert digest(previous/app)==digest(build/app)
+ui_driver(previous)
+run(previous/'UpgradeUI.exe',cwd=previous,timeout=50)
+
+if failures: raise RuntimeError(failures)
+normal=Path(os.environ["LOCALAPPDATA"])/"V15VoiceStudio"
+snapshot={p:digest(p) for p in normal.glob("*.xml")}
+run("powershell","-NoProfile","-Command","""
+$p=Start-Process .\\V15VoiceStudio.exe -ArgumentList '--safe-mode' -PassThru
+Start-Sleep -Seconds 5
+$p.Refresh()
+if(!$p.Responding -or !$p.MainWindowTitle.Contains('phiên tạm')){throw 'safe mode'}
+if(!$p.CloseMainWindow() -or !$p.WaitForExit(15000) -or $p.ExitCode -ne 0){throw 'safe close'}
+""",cwd=root)
+assert snapshot and all(digest(p)==v for p,v in snapshot.items())
+print('PASS safe mode left original profile XML intact')
+print('PACKAGE',digest(package),package.stat().st_size)
+

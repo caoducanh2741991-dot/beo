@@ -1,0 +1,15 @@
+BÉO VOICE STUDIO LITE 4.1.6
+
+TẠO VOICE
+Mở TXT để đọc tự nhiên hoặc mở SRT để căn theo mốc. Chọn giọng, nghe thử rồi bấm Tạo voice. Ứng dụng giữ nguyên lời. Kiểm tra báo cáo bên cạnh WAV nếu đoạn quá dài.
+
+HIỆU NĂNG
+Mở Thiết lập → Hiệu năng. Chọn CPU nếu muốn dùng Kokoro giữ model trong RAM. Auto vẫn ưu tiên gói NVIDIA khi đã cài. Chế độ CPU giữ model trong 90 giây sau đoạn cuối. Thiếu thư viện tương thích thì ứng dụng tự chạy theo cách cũ.
+Bấm Đo tốc độ Kokoro trên CPU để thử giọng Adam với các số luồng mà máy hỗ trợ. Thử nghiệm dùng mẫu mới, sau đó chọn thời gian thấp nhất. Muốn dùng cách chạy cũ, bỏ dấu chọn Giữ Kokoro trong RAM.
+Thiết lập → Bộ nhớ cho phép giải phóng model và mẫu nghe trong phiên, không xóa tệp cá nhân.
+
+HÀNG ĐỢI
+Chọn file cần tạo. Tạm dừng sau file cho phép hoàn thành file hiện tại trước khi chờ. Bấm Tiếp tục để xử lý file kế tiếp. Chọn → Chỉ file lỗi để xem lại các file bị lỗi.
+
+CẬP NHẬT
+Bấm Thiết lập → Cập nhật từ ZIP. Chọn gói nguyên bản, không giải nén. Nếu ứng dụng không mở được, chạy V15VoiceStudio.exe --safe-mode trong PowerShell tại thư mục cài đặt. Nhật ký lỗi nằm trong %TEMP%\\BEO_Startup_416.txt.

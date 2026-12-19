@@ -98,6 +98,10 @@ public static class KokoroSession {
   try{if(!p.HasExited){p.Kill();p.WaitForExit(2000);}}catch{}finally{p.Dispose();}
   Status="Đã giải phóng RAM";
  }
+ public static long MemoryMb(){
+  if(!Monitor.TryEnter(gate))return 0;
+  try{if(worker==null||worker.HasExited)return 0;worker.Refresh();return worker.WorkingSet64/1048576;}catch{return 0;}finally{Monitor.Exit(gate);}
+ }
  public static void Reset(){lock(gate){Close();failed="";}}
  static Wave ReadResult(BinaryReader r){
   if(r.ReadInt32()!=Magic)throw new IOException("Invalid PCM header");

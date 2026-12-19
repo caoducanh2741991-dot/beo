@@ -1,24 +1,37 @@
-name: BEO 4.1.6 Windows
+name: BEO 4.1.6 Windows regression
 on:
   push:
     branches: [lite-4.1.6]
+  workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
-  bench:
+  windows:
     runs-on: windows-2022
-    timeout-minutes: 48
-    strategy:
-      fail-fast: false
-      matrix:
-        task: [soak, 'txt-20 srt-30 batch-2 pair-6', 'txt-100 srt-100', 'srt-300']
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
         with:
-          ref: 53232361642eb38ab4c029a2d48dbf1284cbd5b3
-          path: previous415
-          persist-credentials: false
-      - run: python -u qa416/compare.py ${{ matrix.task }}
+          name: BEO-Windows-415
+          run-id: 50444277200
+          github-token: ${{ github.token }}
+          path: baseline
+      - name: Build, launch, update and test Kokoro
+        shell: pwsh
+        run: python qa416/windows.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BEO-Windows-416
+          path: BEO_Voice_Studio_Lite_4.1.6_Update.zip
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-evidence-416
+          path: evidence
+          if-no-files-found: ignore
