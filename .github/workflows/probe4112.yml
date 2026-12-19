@@ -1,0 +1,25 @@
+name: BEO Kokoro cold graph benchmark
+on:
+  push:
+    branches: [probe-4.1.12]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  probe:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: BEO-Windows-4111
+          run-id: 50504825750
+          github-token: ${{ github.token }}
+          path: baseline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python qa416/probe4112.py
