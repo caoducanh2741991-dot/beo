@@ -29,7 +29,7 @@ public static class First {
    for(int f=0;f<files;f++){
     var lines=new StringBuilder();
     for(int i=0;i<n;i++){
-     if(!txt)lines.AppendLine((i+1).ToString()).AppendLine(TimeSpan.FromSeconds(i*6).ToString(@"hh\:mm\:ss")+",000 --> "+TimeSpan.FromSeconds(i*6+5).ToString(@"hh\:mm\:ss")+",500");
+     if(!txt){int slot=(mls||tom||vv)&&n>1?12:6;lines.AppendLine((i+1).ToString()).AppendLine(TimeSpan.FromSeconds(i*slot).ToString(@"hh\:mm\:ss")+",000 --> "+TimeSpan.FromSeconds(i*slot+slot-1).ToString(@"hh\:mm\:ss")+",500");}
      lines.AppendLine((pair?(i%2==0?"[A] ":"[B] "):"")+(jp?(new[]{"今日は東京でコーヒーを飲みました。","明日は友達と京都に行きます。","彼は古い手紙を見つけました。","駅の近くに店があります。","山の上から海が見えます。","昨日は雨が降りました。","犬と公園を散歩します。","彼女は本を読みました。","朝早く家を出ました。","電車で町に行きました。","窓から星が見えました。","新しい靴を買いました。"}[i%12]):fr?(new[]{"Bonjour, je suis arrivé à Paris ce matin.","Nous allons visiter le musée cet après-midi.","Le garçon a trouvé une vieille lettre.","Elle travaille près de la gare.","Nous avons vu les montagnes.","Le vent souffle dans les arbres.","Il a acheté un livre ancien.","La maison était au bord de la mer.","Le train traverse la rivière.","Il a laissé la porte ouverte.","Les enfants jouent dans le jardin.","Une lumière brillait dans la nuit."}[i%12]):Sentence(i+n*f))).AppendLine();
     }
     string path=Path.Combine(dir,"input"+f+(txt?".txt":".srt"));File.WriteAllText(path,lines.ToString(),new UTF8Encoding(false));
