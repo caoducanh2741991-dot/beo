@@ -17,7 +17,28 @@ Set-Content "$target/ai/models/keep.txt" 'preserve'
 $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\V15VoiceStudio'
 New-Item $key -Force | Out-Null
 Set-ItemProperty $key InstallLocation $target
-Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+Add-Type -TypeDefinition @'
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+public class WindowTest {
+ delegate bool Callback(IntPtr h,IntPtr l);
+ [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h,Callback cb,IntPtr l);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h,int msg,IntPtr w,StringBuilder b);
+ [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h,int msg,IntPtr w,IntPtr l);
+ public static bool Click(IntPtr hwnd){
+  bool success=false;
+  EnumChildWindows(hwnd,(h,l)=>{
+   var b=new StringBuilder(512);SendMessage(h,13,new IntPtr(512),b);
+   string t=b.ToString();
+   if(t.StartsWith("C")&&t.EndsWith("T")&&t.Length==8){
+    Console.WriteLine("Invoking "+t);success=PostMessage(h,245,IntPtr.Zero,IntPtr.Zero);return false;
+   }return true;
+  },IntPtr.Zero);
+  return success;
+ }
+}
+'@
 foreach($case in 'unusable','missing'){
  Copy-Item old414/build/V15VoiceStudio.exe $target -Force
  if($case -eq 'unusable'){Set-Content "$target/V15Updater.exe" 'not runnable'}else{Remove-Item "$target/V15Updater.exe"}
@@ -28,16 +49,9 @@ foreach($case in 'unusable','missing'){
     $u=Get-Process BEO_Update_415 -ErrorAction SilentlyContinue
     if(!$u -or !$u.MainWindowHandle){continue}
     if(!$u.MainWindowTitle.Contains('4.1.5')){throw $u.MainWindowTitle}
-    $w=[Windows.Automation.AutomationElement]::FromHandle($u.MainWindowHandle)
-    $cond=New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::Button)
-    $buttons=$w.FindAll([Windows.Automation.TreeScope]::Descendants,$cond)
-    if($i -eq 3){foreach($b in $buttons){Write-Host Button $b.Current.Name}}
-    foreach($b in $buttons){if($b.Current.Name -clike 'C?P NH?T'){$button=$b;break}}
-    if($button){break}
+    if([WindowTest]::Click($u.MainWindowHandle)){$button=$true;break}
  }
- if(!$button){Get-Process BEO* | Format-Table Name,MainWindowTitle;throw 'Missing standalone updater'}
- Write-Host 'Invoking' $button.Current.Name
- $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+ if(!$button){throw 'Could not locate update button'}
  if(!$u.WaitForExit(40000)){throw 'Updater stalled'}
  foreach($f in 'V15VoiceStudio.exe','V15Updater.exe'){
   if((Get-FileHash "$target/$f").Hash -ne (Get-FileHash "expanded/payload/$f").Hash){throw $f}
