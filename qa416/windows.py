@@ -165,6 +165,7 @@ for folder in (previous,root):
 for i in range(3):
     for folder in ((previous,root) if i%2==0 else (root,previous)):
         test('First',folder,'txt',6)
+for mode in ["jp","jpsrt","fr","frsrt"]:test("First",root,mode,2)
 test("First",root,"mix",6)
 test("First",root,"mixsrt",4)
 import wave,array,math

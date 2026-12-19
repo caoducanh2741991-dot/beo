@@ -16,5 +16,6 @@ def pack(root,base,payload):
  chars=set(x.split()[0] for x in tokens if len(x.split())==2)
  symbols='aiueokgsztdnhfbpmjrwvɕʥʨʦɴʔːçɲᶀᶃᶄᶆᶈᶉ,.!?'
  print('MISSING',ascii(set(symbols)-chars),ascii(tokens[:12]),flush=True)
- assert set(symbols)<=chars
- put('kana.txt',''.join(chr(0x4e00+i)+' '+x+'\n' for i,x in enumerate(symbols)).encode())
+ sub=dict(zip('ᶀᶃᶄᶆᶈᶉg',['b j','ɡ j','k j','m j','p j','r j','ɡ']))
+ assert all(set(sub.get(ch,ch).split())<=chars for ch in symbols)
+ put('kana.txt',''.join(chr(0x4e00+i)+' '+sub.get(x,x)+'\n' for i,x in enumerate(symbols)).encode())
