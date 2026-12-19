@@ -1,0 +1,19 @@
+name: BEO 4.1.10 Windows regression
+on:
+  push:
+    branches: [lite-4.1.10]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          curl.exe -fsSL --retry 3 https://github.com/VOICEVOX/voicevox_engine/releases/download/0.26.2/voicevox_engine-windows-cpu-0.26.2.vvpp -o package.zip
+          python -c "import zipfile,os,hashlib;print('PROBE',os.stat('package.zip').st_size,open('package.zip','rb').read(8),hashlib.file_digest(open('package.zip','rb'),'sha256').hexdigest());z=zipfile.ZipFile('package.zip');print('PROBE',len(z.namelist()),sum(x.file_size for x in z.infolist()),[x for x in z.namelist() if x.endswith('run.exe')],max(map(len,z.namelist())),z.namelist()[:5])"
