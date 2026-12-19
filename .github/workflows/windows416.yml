@@ -1,0 +1,17 @@
+name: BEO 4.1.6 Windows tests
+on:
+  push:
+    branches: [lite-4.1.6]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: windows-2022
+    steps:
+      - name: Identify exact engine files
+        shell: pwsh
+        run: |
+          curl.exe -fsSL -o kit.zip https://github.com/caoducanh2741991-dot/beo/releases/download/v4.1.2/BEO_Voice_Studio_4.1.2_Fresh_Kokoro_Portable.zip
+          if ((Get-FileHash kit.zip).Hash -ne 'e6313d5f3897aa16ae3596497d50cf7c2443ed0acca4e3efa65c4c40607f965d'){throw 'package'}
+          tar -xf kit.zip
+          Get-ChildItem -Recurse -Filter *.dll | Where-Object { $_.Directory.Name -eq 'engine' } | ForEach-Object {Write-Host DLL $_.Name (Get-FileHash $_).Hash}
