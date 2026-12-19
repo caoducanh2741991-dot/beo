@@ -12,7 +12,7 @@ public partial class MainForm {
  readonly Label liveEngine=new Label{AutoSize=true,MaximumSize=new Size(350,0),Name="engineStatus"};
  readonly Label tuneResult=new Label{AutoSize=true,MaximumSize=new Size(340,0)};
  readonly Label ramLabel=new Label{AutoSize=true,MaximumSize=new Size(340,0)};
- readonly CheckBox fastKokoro=new CheckBox{Text="Giữ Kokoro trong RAM giữa các đoạn",AutoSize=true,Name="keepKokoro",MaximumSize=new Size(330,0)};
+ readonly CheckBox fastKokoro=new CheckBox{Text="Giữ Kokoro / Piper Pháp trong RAM",AutoSize=true,Name="keepKokoro",MaximumSize=new Size(330,0)};
  readonly System.Diagnostics.Stopwatch runTime=new System.Diagnostics.Stopwatch();
  int measuredThreads,profile;
  volatile bool pauseQueue;
@@ -30,12 +30,12 @@ public partial class MainForm {
   }catch(Exception x){status.Text="Chưa lưu thiết lập hiệu năng: "+x.Message;}
  }
  void SyncPower(){
-  profile=cpuChoice.SelectedIndex;KokoroSession.Enabled=fastKokoro.Checked;
+  profile=cpuChoice.SelectedIndex;KokoroSession.Enabled=fastKokoro.Checked;KokoroSession.IdleSeconds=profile==0?45:profile==2?180:90;
   KokoroSession.Reset();SavePower();RefreshPower();
  }
  void RefreshPower(){
   if(liveEngine.IsDisposed||!liveEngine.Visible)return;
-  string text="Kokoro CPU  ·  "+CpuThreads()+" luồng\r\n"+(fastKokoro.Checked?KokoroSession.Status:"Chế độ tương thích");
+  string text="Kokoro / Piper CPU  ·  "+CpuThreads()+" luồng\r\n"+(fastKokoro.Checked?KokoroSession.Status:"Chế độ tương thích");
   if(liveEngine.Text!=text)liveEngine.Text=text;
  }
  static FlowLayoutPanel SettingsColumn(TableLayoutPanel host,int i){
@@ -60,7 +60,7 @@ public partial class MainForm {
   shell.Controls.Add(pages,0,1);extraControls.Add(pages);
   var perf=Sheet(pages,"Hiệu năng");var a=SettingsColumn(perf,0);var b=SettingsColumn(perf,1);
   BuildDeviceAndUpdates(a);
-  AddLabel(a,"Trạng thái Kokoro",true);a.Controls.Add(liveEngine);
+  AddLabel(a,"Trạng thái bộ đọc",true);a.Controls.Add(liveEngine);
   AddLabel(b,"XỬ LÝ TRÊN CPU",true);
   var xml=StateFiles.Read(Path.Combine(stateDir,"performance416.xml"));
   int choice=1;
@@ -69,9 +69,10 @@ public partial class MainForm {
   if(measuredThreads>0)cpuChoice.Items.Add("Đã đo · "+measuredThreads+" luồng");
   profile=cpuChoice.SelectedIndex=choice<cpuChoice.Items.Count?choice:1;
   b.Controls.Add(cpuChoice);fastKokoro.Checked=!Program.SafeMode&&(xml==null||StateFiles.I(xml,"fast")!=0);
-  fastKokoro.Enabled=!Program.SafeMode;KokoroSession.Enabled=fastKokoro.Checked;b.Controls.Add(fastKokoro);
+  fastKokoro.Enabled=!Program.SafeMode;KokoroSession.Enabled=fastKokoro.Checked;KokoroSession.IdleSeconds=profile==0?45:profile==2?180:90;b.Controls.Add(fastKokoro);
   cpuChoice.SelectedIndexChanged+=(s,e)=>SyncPower();fastKokoro.CheckedChanged+=(s,e)=>SyncPower();
-  AddLabel(b,"Tự giải phóng sau 90 giây nghỉ. Nếu bộ đọc không tương thích, ứng dụng tự dùng cách chạy cũ.",false);
+  AddLabel(b,"Tự giải phóng sau 45 / 90 / 180 giây nghỉ theo cấu hình CPU. Nếu bộ đọc không tương thích, ứng dụng tự dùng cách chạy cũ.",false);
+  b.Controls.Add(Btn("Nạp trước giọng đang chọn",async(s,e)=>await PrepareSelectedVoice()));
   b.Controls.Add(Btn("Đo tốc độ Kokoro trên CPU",async(s,e)=>await TuneCpu()));
   b.Controls.Add(tuneResult);
   AddLabel(b,"Phép đo dùng giọng Adam, không thay đổi tốc độ đọc. Nhiều luồng hơn có thể chạy chậm hơn.",false);
@@ -81,7 +82,7 @@ public partial class MainForm {
   BuildVietnameseTools(packs);packs.Controls.Add(Btn("Giọng cộng đồng",(s,e)=>ShowCommunityVoices()));AddLabel(right,"CÔNG CỤ VÀ CẤU HÌNH",true);
   var memory=Sheet(pages,"Bộ nhớ");var mem=SettingsColumn(memory,0);var folder=SettingsColumn(memory,1);
   AddLabel(mem,"BỘ NHỚ ĐANG DÙNG",true);mem.Controls.Add(ramLabel);
-  mem.Controls.Add(Btn("Giải phóng Kokoro và mẫu nghe",(s,e)=>{KokoroSession.Reset();measuredSpeech.Clear();ReadMemory();}));
+  mem.Controls.Add(Btn("Giải phóng model và mẫu nghe",(s,e)=>{KokoroSession.Reset();measuredSpeech.Clear();ReadMemory();}));
   AddLabel(mem,"Giữ nguyên giọng, bản ghi trên đĩa và tiến độ đã lưu.",false);
   AddLabel(folder,"DỮ LIỆU TRÊN MÁY",true);folder.Controls.Add(Btn("Mở thư mục dữ liệu",(s,e)=>Process.Start("explorer.exe",KokoroEngine.Q(stateDir))));
   folder.Controls.Add(Btn("Kiểm tra dung lượng cache",async(s,e)=>{try{var dir=Path.Combine(stateDir,"text_audio");long bytes=await Task.Run(()=>Directory.Exists(dir)?new DirectoryInfo(dir).EnumerateFiles("*.wav").Sum(f=>f.Length):0L);status.Text="Cache TXT: "+(bytes/1048576.0).ToString("F1")+" MB";}catch(Exception err){status.Text=err.Message;}}));
@@ -93,12 +94,30 @@ public partial class MainForm {
   BuildAiTools(main);AddLabel(main,"CẬP NHẬT",true);AddLabel(main,"Chọn gói ZIP nguyên bản ở góc trên. Hãy lưu công việc trước khi cập nhật.",false);
   AddLabel(help,"KHÔI PHỤC",true);AddLabel(help,"Nếu ứng dụng không mở, chạy V15VoiceStudio.exe --safe-mode từ thư mục cài đặt. Phiên tạm không thay thế phiên đã lưu.",false);
   help.Controls.Add(Btn("Mở thư mục ứng dụng",(s,e)=>Process.Start("explorer.exe",KokoroEngine.Q(root))));
-  help.Controls.Add(Btn("Xem lỗi khởi động gần nhất",(s,e)=>{var path=Path.Combine(Path.GetTempPath(),"BEO_Startup_416.txt");if(File.Exists(path))Process.Start("notepad.exe",KokoroEngine.Q(path));else status.Text="Không có nhật ký lỗi khởi động 4.1.10.";}));
+  help.Controls.Add(Btn("Xem lỗi khởi động gần nhất",(s,e)=>{var path=Path.Combine(Path.GetTempPath(),"BEO_Startup_416.txt");if(File.Exists(path))Process.Start("notepad.exe",KokoroEngine.Q(path));else status.Text="Không có nhật ký lỗi khởi động 4.1.11.";}));
   pages.SelectedIndexChanged+=(s,e)=>{if(pages.SelectedIndex==2)ReadMemory();RefreshPower();};
+ }
+ async Task PrepareSelectedVoice(){
+  if(busy)return;
+  try{
+   using(var engine=NewEngine()){
+    active=engine;SetBusy(true);status.Text="Đang nạp model giọng đã chọn…";
+    bool ok=await Task.Run(()=>{
+     if(Narration419.Vv(engine)){VoicevoxHost.Ensure(engine);return true;}
+     if(!(engine.Kind==EngineKind.Kokoro||engine.International))return false;
+     engine.CheckFiles();
+     int mapped=engine.Speaker;
+     string bank=Narration419.Mls(engine)?"":engine.International&&engine.Speaker>=20000?Narration419.Resolve(root,engine.Speaker,out mapped):engine.Kind==EngineKind.Kokoro?Mix417.Resolve(root,engine.Speaker,out mapped):engine.Kind==EngineKind.French?Intl418.French(root):"voices.bin";
+     if(engine.International&&!Narration419.Mls(engine)&&engine.DeviceMode=="auto")engine.DeviceMode="cpu";
+     return KokoroSession.Prepare(engine,bank);
+    });
+    status.Text=ok?"Đã nạp model. Tạo voice ngay để tận dụng model trong RAM.":"Giọng hoặc thiết bị này sẽ nạp theo chế độ hiện tại khi tạo voice.";
+   }
+  }catch(OperationCanceledException){status.Text="Đã dừng nạp model.";}catch(Exception ex){status.Text="Chưa nạp: "+ex.Message;}finally{active=null;SetBusy(false);RefreshPower();}
  }
  void ReadMemory(){
   using(var process=Process.GetCurrentProcess()){
-   ramLabel.Text="Ứng dụng   "+process.WorkingSet64/1048576+" MB\r\nKokoro CPU   "+KokoroSession.MemoryMb()+" MB";
+   ramLabel.Text="Ứng dụng   "+process.WorkingSet64/1048576+" MB\r\nBộ đọc CPU   "+KokoroSession.MemoryMb()+" MB";
   }
  }
  async Task TuneCpu(){

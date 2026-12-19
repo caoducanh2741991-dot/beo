@@ -46,14 +46,14 @@ def compile_test(name,root,*sources):
     run(csc,'/nologo','/codepage:65001','/platform:x64','/main:'+name,
         '/out:'+str(root/(name+'.exe')), *refs,*sources,cwd=src)
 def test(name,root,*args):
-    run(root/(name+'.exe'),*args,cwd=root,timeout=180)
+    run(root/(name+'.exe'),*args,cwd=root,timeout=420)
 
 assert sys.platform=='win32'
-cmd=(src/'BUILD_APP_4110.cmd').read_text()
+cmd=(src/'BUILD_APP_4111.cmd').read_text()
 refs=re.findall(r'/reference:\S+',cmd)
 files=re.findall(r'\b\w+\.cs\b',cmd)
 assert len(set(files))==len(files)==69
-run('cmd','/c','BUILD_APP_4110.cmd',cwd=src)
+run('cmd','/c','BUILD_APP_4111.cmd',cwd=src)
 build=base/'build'
 run(csc,'/nologo','/codepage:65001','/platform:x64','/target:winexe','/out:'+str(build/updater),
     '/resource:assets/V15VoiceStudio.ico,V15VoiceStudio.Icon',*refs,'Updater.cs',cwd=src)
@@ -96,20 +96,20 @@ with zipfile.ZipFile(work/portable) as z:
     z.extractall(work/'Kokoro')
 root=next((work/'Kokoro').rglob(app)).parent
 launch(root,'4.1.2')
-payload={app:build/app,updater:build/updater,**{'source/'+n:src/n for n in files+['Updater.cs','BUILD_APP_4110.cmd','assets/V15VoiceStudio.ico']}}
+payload={app:build/app,updater:build/updater,**{'source/'+n:src/n for n in files+['Updater.cs','BUILD_APP_4111.cmd','assets/V15VoiceStudio.ico']}}
 # Backward compatibility for users who only have the old command-line engine.
 for file in (root/'engine').iterdir():
     if file.is_file() and (file.name.lower().startswith('license') or (file.suffix.lower()=='.dll' and file.name!='sherpa-onnx-cxx-api.dll')):
         payload['source/kokoro416/'+file.name]=file
-payload['HUONG_DAN_4.1.10.txt']=base/'HUONG_DAN_4.1.10.txt'
+payload['HUONG_DAN_4.1.11.txt']=base/'HUONG_DAN_4.1.11.txt'
 from bank import pack
 pack(root,base,payload)
 import intl
 intl.pack(root,base,payload)
 import narrate
 narrate.pack(base,payload)
-manifest=ET.Element('update',product='V15VoiceStudio',version='4.1.10',kind='core',space=str(sum(p.stat().st_size for p in payload.values())*3))
-package=base/'BEO_Voice_Studio_Lite_4.1.10_Update.zip'
+manifest=ET.Element('update',product='V15VoiceStudio',version='4.1.11',kind='core',space=str(sum(p.stat().st_size for p in payload.values())*3))
+package=base/'BEO_Voice_Studio_Lite_4.1.11_Update.zip'
 with zipfile.ZipFile(package,'w',zipfile.ZIP_DEFLATED) as z:
     for n,p in payload.items():
         ET.SubElement(manifest,'file',path=n,size=str(p.stat().st_size),sha256=digest(p))
@@ -126,8 +126,8 @@ test('FreshUpdaterRunner',work,package,root)
 assert all(digest(root/n)==digest(p) for n,p in payload.items())
 assert all(digest(p)==h for p,h in before.items())
 print('PASS preserved',len(before),'old files')
-launch(root,'4.1.10')
-launch(root,'4.1.10')
+launch(root,'4.1.11')
+launch(root,'4.1.11')
 os.environ["BEO_SHOTS"]=str(base/"evidence")
 compile_test("IntlTest",root,"/reference:"+str(root/app),qa/"IntlTest.cs")
 test("IntlTest",root)
@@ -159,7 +159,7 @@ test('MixTest',root)
 run(root/app,'--smoke-ui',cwd=root,timeout=60)
 assert (Path(tempfile.gettempdir())/'v15-ui.png').stat().st_size>0
 smoke=work/'Fresh414.cs'
-smoke.write_text((src/'Fresh412Smoke.cs').read_text(encoding='utf-8-sig').replace('4.1.2','4.1.10'),encoding='utf-8')
+smoke.write_text((src/'Fresh412Smoke.cs').read_text(encoding='utf-8-sig').replace('4.1.2','4.1.11'),encoding='utf-8')
 compile_test('Fresh412Smoke',root,'/reference:'+str(root/app),smoke)
 test('Fresh412Smoke',root,work/'proof')
 try:
@@ -174,10 +174,11 @@ with zipfile.ZipFile(work/portable) as z:
 previous=next((work/'Previous').rglob(app)).parent
 def ui_driver(folder):
     compile_test('UpgradeUI',folder,'/reference:'+str(folder/app),qa/'UpgradeUI.cs')
-baseline=base/'baseline/BEO_Voice_Studio_Lite_4.1.9_Update.zip'
-assert digest(baseline)=='b35696a29398b9e86b6dd378a9ef9b950e3b883b26f95717bee0030f567c6059'
+baseline=base/'baseline/BEO_Voice_Studio_Lite_4.1.10_Update.zip'
+assert digest(baseline)=='1ae07b37b7ecab3259c2de10b511376ec59af8689c9749335b58a0521b8cdc5e'
 test('FreshUpdaterRunner',work,baseline,previous)
-launch(previous,'4.1.9')
+launch(previous,'4.1.10')
+shutil.copytree(root/"source/tom419",previous/"source/tom419")
 for folder in (previous,root):
     compile_test('Bench',folder,'/reference:'+str(folder/app),qa/'Bench.cs')
     test('Bench',folder)
@@ -187,9 +188,11 @@ for folder in (previous,root):
     if folder==previous:
         for k in range(3):shutil.copy(folder/f'pcm{k}.wav',folder/f'ref{k}.wav')
         test('ComparePcm',folder)
-for i in range(1):
-    for folder in ((previous,root) if i%2==0 else (root,previous)):
-        test('First',folder,'txt',6)
+# Each command starts a fresh app process and uses a fresh script/checkpoint.
+for mode,n in [('txt',1),('txt',6),('mlssrt',1),('mlssrt',12),('tomsrt',12),('vvsrt',6)]:
+    for i in range(2):
+        for folder in ((previous,root) if i%2==0 else (root,previous)):
+            test('First',folder,mode,n)
 for mode in ["jp","jpsrt","fr","frsrt"]:test("First",root,mode,2)
 test("First",root,"mix",6)
 test("First",root,"mixsrt",4)
@@ -211,7 +214,7 @@ for i in range(3):
     reference=pcm(previous/f'ref{i}.wav')
     control=metrics(x,reference)
     v=metrics(x,y)
-    print('RESULT PCM',i,'raw,20ms envelope,dB,seconds','419 control',control,'4110',v)
+    print('RESULT PCM',i,'raw,20ms envelope,dB,seconds','4110 control',control,'4111',v)
     assert v[1]>.985 and abs(v[2])<.6 and v[3]<.02 and max(y)>100
     assert v[1]>=control[1]-.012
 evidence=base/'evidence'
@@ -222,7 +225,7 @@ run(previous/'UpgradeUI.exe',package,cwd=previous,timeout=65)
 run('powershell','-NoProfile','-Command',"""
 for($i=0;$i -lt 120;$i++){
     Start-Sleep -Milliseconds 500
-    $p=Get-Process V15VoiceStudio -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle.Contains('4.1.10') -and $_.Responding }
+    $p=Get-Process V15VoiceStudio -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle.Contains('4.1.11') -and $_.Responding }
     if($p){
         $handle=$p.Handle
         Start-Sleep -Seconds 3

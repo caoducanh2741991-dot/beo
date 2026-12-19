@@ -18,7 +18,7 @@ public class SessionChecks {
   using(var e=Adam()){
    KokoroSession.Enabled=false;Speech(e,"Using the original path.");
    Verify(KokoroSession.Starts==0,"Compatibility switch retains the old path");
-   KokoroSession.Enabled=true;Speech(e,"The living room was dark.");
+   KokoroSession.Enabled=true;Verify(KokoroSession.Prepare(e,"voices.bin")&&KokoroSession.Starts==1&&KokoroSession.Requests==0,"Preload without generating audio");Speech(e,"The living room was dark.");
    Verify(KokoroSession.Requests==1&&KokoroSession.MemoryMb()>0,"Warm inference process is active");
    e.Speaker=4;Speech(e,"The front door was open.");
    Verify(KokoroSession.Starts==1&&KokoroSession.Requests==2,"Changing speaker reuses the loaded model");

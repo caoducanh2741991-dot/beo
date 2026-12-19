@@ -130,27 +130,35 @@ public static class Narration419 {
      return data.ToArray();
     }
    }
-  }catch(WebException ex){if(e.Cancelled)throw new OperationCanceledException();throw new IOException("Không kết nối được VOICEVOX. Kiểm tra trong Thiết lập → Giọng và mẫu. "+ex.Message);}
+  }catch(WebException ex){InvalidateSpeakers(port);if(e.Cancelled)throw new OperationCanceledException();throw new IOException("Không kết nối được VOICEVOX. Kiểm tra trong Thiết lập → Giọng và mẫu. "+ex.Message);}
+ }
+ // Only local engine metadata is cached; audio and query remain per utterance.
+ static readonly object speakerGate=new object();
+ static readonly System.Collections.Generic.Dictionary<int,Tuple<DateTime,Speaker[]>> speakers=new System.Collections.Generic.Dictionary<int,Tuple<DateTime,Speaker[]>>();
+ public static int SpeakerFetches;
+ public static void InvalidateSpeakers(int port){lock(speakerGate){speakers.Remove(port);}}
+ static Speaker[] GetSpeakers(KokoroEngine e,int port){
+  lock(speakerGate){
+   Tuple<DateTime,Speaker[]> cached;
+   if(speakers.TryGetValue(port,out cached)&&(DateTime.UtcNow-cached.Item1).TotalSeconds<60)return cached.Item2;
+   var list=(Speaker[])new DataContractJsonSerializer(typeof(Speaker[])).ReadObject(new MemoryStream(Request(e,port,"speakers",null)));
+   speakers[port]=Tuple.Create(DateTime.UtcNow,list);SpeakerFetches++;return list;
+  }
  }
  public static bool Ready(KokoroEngine e,int port){
-  try{
-   var r=(HttpWebRequest)WebRequest.Create("http://127.0.0.1:"+port+"/speakers");r.Proxy=null;r.AllowAutoRedirect=false;r.Timeout=1200;r.ReadWriteTimeout=1500;
-   using(var response=r.GetResponse())using(var stream=response.GetResponseStream()){
-    var list=(Speaker[])new DataContractJsonSerializer(typeof(Speaker[])).ReadObject(stream);
-    return list.Any(x=>x.name==jp[e.Speaker-900]&&x.styles!=null&&x.styles.Length>0);
-   }
-  }catch{return false;}
+  try{return GetSpeakers(e,port).Any(x=>x.name==jp[e.Speaker-900]&&x.styles!=null&&x.styles.Length>0);}
+  catch{return false;}
  }
  public static Wave Japanese(KokoroEngine e,string text,double speed,string output){
   int port=VoicevoxHost.Ensure(e);
-  var list=(Speaker[])new DataContractJsonSerializer(typeof(Speaker[])).ReadObject(new MemoryStream(Request(e,port,"speakers",null)));
+  var list=GetSpeakers(e,port);
   string name=jp[e.Speaker-900];var voice=list.FirstOrDefault(x=>x.name==name);
   if(voice==null||voice.styles.Length==0)throw new Exception("VOICEVOX chưa có "+name);
   int id=(voice.styles.FirstOrDefault(x=>x.name=="ノーマル")??voice.styles[0]).id;
   string query=Encoding.UTF8.GetString(Request(e,port,"audio_query?speaker="+id+"&text="+Uri.EscapeDataString(text),new byte[0]));
   query=System.Text.RegularExpressions.Regex.Replace(query,"(\"speedScale\"\\s*:\\s*)[0-9.]+",m=>m.Groups[1].Value+speed.ToString("0.000",CultureInfo.InvariantCulture));
   byte[] wav=Request(e,port,"synthesis?speaker="+id,Encoding.UTF8.GetBytes(query));
-  File.WriteAllBytes(output,wav);var w=Wave.Read(output).Resample(24000);w.Write(output);e.ReportDevice("VOICEVOX:"+name+" · localhost");return w.TrimEdges();
+  var w=Wave.Read(wav).Resample(24000);if(!String.IsNullOrEmpty(output))w.Write(output);e.ReportDevice("VOICEVOX:"+name+" · localhost");return w.TrimEdges();
  }
 }
 }

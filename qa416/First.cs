@@ -24,13 +24,13 @@ public static class First {
     Check(Counter("Starts")==1&&Counter("Requests")==k,"worker drift");
     Console.WriteLine("RESULT soak "+clock.Elapsed+" requests="+k);return 0;
    }
-   bool jp=mode.StartsWith("jp"),fr=mode.StartsWith("fr");int primary=jp?41:fr?30:mode=="mix"||mode=="mixsrt"?123670:11;bool txt=!mode.EndsWith("srt"),pair=mode=="pair";int files=mode=="batch"?10:1;
+   bool vv=mode.StartsWith("vv"),mls=mode.StartsWith("mls"),tom=mode.StartsWith("tom");bool jp=mode.StartsWith("jp")||vv,fr=mode.StartsWith("fr")||mls||tom;int primary=vv?900:mls?516:tom?650:jp?41:fr?30:mode=="mix"||mode=="mixsrt"?123670:11;bool txt=!mode.EndsWith("srt"),pair=mode=="pair";int files=mode=="batch"?10:1;
    double elapsed=0,audio=0;int cues=0,words=0;
    for(int f=0;f<files;f++){
     var lines=new StringBuilder();
     for(int i=0;i<n;i++){
      if(!txt)lines.AppendLine((i+1).ToString()).AppendLine(TimeSpan.FromSeconds(i*6).ToString(@"hh\:mm\:ss")+",000 --> "+TimeSpan.FromSeconds(i*6+5).ToString(@"hh\:mm\:ss")+",500");
-     lines.AppendLine((pair?(i%2==0?"[A] ":"[B] "):"")+(jp?(i==0?"今日は東京でコーヒーを飲みました。":"明日は友達と京都に行きます。"):fr?(i==0?"Bonjour, je suis arrivé à Paris ce matin.":"Nous allons visiter le musée cet après-midi."):Sentence(i+n*f))).AppendLine();
+     lines.AppendLine((pair?(i%2==0?"[A] ":"[B] "):"")+(jp?(new[]{"今日は東京でコーヒーを飲みました。","明日は友達と京都に行きます。","彼は古い手紙を見つけました。","駅の近くに店があります。","山の上から海が見えます。","昨日は雨が降りました。","犬と公園を散歩します。","彼女は本を読みました。","朝早く家を出ました。","電車で町に行きました。","窓から星が見えました。","新しい靴を買いました。"}[i%12]):fr?(new[]{"Bonjour, je suis arrivé à Paris ce matin.","Nous allons visiter le musée cet après-midi.","Le garçon a trouvé une vieille lettre.","Elle travaille près de la gare.","Nous avons vu les montagnes.","Le vent souffle dans les arbres.","Il a acheté un livre ancien.","La maison était au bord de la mer.","Le train traverse la rivière.","Il a laissé la porte ouverte.","Les enfants jouent dans le jardin.","Une lumière brillait dans la nuit."}[i%12]):Sentence(i+n*f))).AppendLine();
     }
     string path=Path.Combine(dir,"input"+f+(txt?".txt":".srt"));File.WriteAllText(path,lines.ToString(),new UTF8Encoding(false));
     var job=BatchJob.Load(path);words+=job.Cues.Sum(c=>c.Words);var opt=new RenderOptions{Prose=txt,Locked=!txt,WorkflowMode=1,Breathing=BreathMode.None,Punctuation=PunctuationMode.Auto,TwoVoices=pair,VoiceAKey=(jp?"JP:":fr?"FR:":"K:")+primary,VoiceBKey="K:4",ReportContext=new VoiceReportContext{SourcePath=path},CheckpointRoot=Path.Combine(dir,"scratch"+f)};
@@ -49,7 +49,7 @@ public static class First {
     }
    }
    Console.WriteLine("BENCH "+version+" "+mode+" "+n+" files="+files+" cues="+cues+" words="+words+" sec="+elapsed.ToString("F3")+" audio="+audio.ToString("F2")+" loads="+Counter("Starts")+" pcm="+Counter("Requests"));
-   if(version.StartsWith("4.1.9")||version.StartsWith("4.1.10"))Check(Counter("Starts")==1&&Counter("Requests")>=n*files,"persistent session not used");
+   if(!vv&&(!(mls||tom)||version.StartsWith("4.1.11")))Check(Counter("Starts")==1&&Counter("Requests")>=n*files,"persistent session not used");
    return 0;
   }catch(Exception e){Console.WriteLine(e);return 1;}
  }

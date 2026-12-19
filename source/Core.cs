@@ -93,8 +93,10 @@ public static class Scripts {
 public sealed class Wave {
  public int Rate; public short[] Samples;
  public double Duration {get{return Samples.Length/(double)Rate;}}
- public static Wave Read(string path) {
-  using(var r=new BinaryReader(File.OpenRead(path))) {
+ public static Wave Read(string path) {return Read(File.OpenRead(path));}
+ public static Wave Read(byte[] bytes){return Read(new MemoryStream(bytes,false));}
+ static Wave Read(Stream stream) {
+  using(var r=new BinaryReader(stream)) {
    if(new string(r.ReadChars(4))!="RIFF") throw new Exception("Không phải WAV RIFF."); r.ReadInt32();
    if(new string(r.ReadChars(4))!="WAVE") throw new Exception("Không phải WAV.");
    int rate=0,channels=0,bits=0,format=0; byte[] data=null;
@@ -168,6 +170,8 @@ public class KokoroEngine : IDisposable {
   if(Kind==EngineKind.Qwen||Kind==EngineKind.Chatterbox||Kind==EngineKind.VieNeu){if(external==null)external=new ExternalSpeech(this);return external.Generate(text,speed,output);}
   if(Narration419.Vv(this))return Narration419.Japanese(this,text,speed,output);
   if(Narration419.Mls(this)){
+   var fast=KokoroSession.TryRun(this,text,speed,"",Speaker==650?0:Speaker-500);
+   if(fast!=null){var w=fast.TrimEdges().Resample(24000);if(!String.IsNullOrEmpty(output))w.Write(output);return w;}
    string a="--debug=0 --num-threads="+Threads+" --sid="+(Speaker==650?0:Speaker-500)+" --vits-noise-scale-w=0 --speed="+speed.ToString("0.000",CultureInfo.InvariantCulture)+" --vits-model=source/mls419/model.onnx --vits-tokens=source/mls419/tokens.txt --vits-data-dir=model/espeak-ng-data ";
    if(Speaker==650)a=a.Replace("mls419","tom419");
    string leaf="beo_mls_"+Guid.NewGuid().ToString("N")+".wav",temp=Path.Combine(Root,leaf);

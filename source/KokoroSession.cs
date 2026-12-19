@@ -16,6 +16,12 @@ public static class KokoroSession {
  // sherpa-onnx v1.13.8 x64 C ABI, only after checking the exact binary.
  [StructLayout(LayoutKind.Explicit,Size=448)]
  struct Config {
+  [FieldOffset(0)] public IntPtr vitsModel;
+  [FieldOffset(16)] public IntPtr vitsTokens;
+  [FieldOffset(24)] public IntPtr vitsData;
+  [FieldOffset(32)] public float noise;
+  [FieldOffset(36)] public float noiseW;
+  [FieldOffset(40)] public float lengthScale;
   [FieldOffset(56)] public int threads;
   [FieldOffset(64)] public IntPtr provider;
   [FieldOffset(128)] public IntPtr model;
@@ -56,6 +62,12 @@ public static class KokoroSession {
    Func<string,IntPtr> arg=x=>{var p=Marshal.StringToHGlobalAnsi(x);strings.Add(p);return p;};
    string lang=Environment.GetEnvironmentVariable("BEO_LANG418");Config c=new Config{threads=threads,provider=arg("cpu"),model=arg("model/model.onnx"),voices=arg("model/"+Path.GetFileName(Environment.GetEnvironmentVariable("BEO_BANK417")??"voices.bin")),
     tokens=arg("model/tokens.txt"),data=arg("model/espeak-ng-data"),language=lang=="French"?arg("fr"):IntPtr.Zero,lexicon=lang=="French"?IntPtr.Zero:arg(lang=="Japanese"?"source/intl418/kana.txt":"model/lexicon-us-en.txt"),scale=1,sentences=1,silence=.2f};
+   string vits=Environment.GetEnvironmentVariable("BEO_VITS4111");
+   if(!String.IsNullOrEmpty(vits)){
+    if(vits!="mls419"&&vits!="tom419")return 12;
+    string v="source/"+vits+"/";
+    c=new Config{threads=threads,provider=arg("cpu"),vitsModel=arg(v+"model.onnx"),vitsTokens=arg(v+"tokens.txt"),vitsData=arg("model/espeak-ng-data"),noise=.667f,noiseW=0,lengthScale=1,sentences=1,silence=.2f};
+   }
    var input=new BinaryReader(Console.OpenStandardInput());
    var output=new BinaryWriter(Console.OpenStandardOutput());
    var t=SherpaOnnxCreateOfflineTts(ref c);
@@ -64,6 +76,7 @@ public static class KokoroSession {
     // Process.StandardInput may emit the console encoding preamble before raw bytes.
     int skip=0;while(input.ReadByte()!=0x4b)if(++skip>4)return 10;
     if(input.ReadInt32()!=Magic)return 11;
+    output.Write(Magic);output.Flush();
     for(;;){
      int sid=input.ReadInt32();if(sid<0)break;
      float speed=input.ReadSingle();int length=input.ReadInt32();
@@ -74,9 +87,9 @@ public static class KokoroSession {
      if(ptr==IntPtr.Zero)return 7;
      try{
       var a=(Audio)Marshal.PtrToStructure(ptr,typeof(Audio));
-      if(a.rate!=24000||a.count<=0||a.count>24000*1200||a.samples==IntPtr.Zero)return 8;
+      if(a.rate<8000||a.rate>48000||a.count<=0||a.count>48000*1200||a.samples==IntPtr.Zero)return 8;
       var chunk=new float[16384];byte[] pcm=new byte[chunk.Length*2];
-      output.Write(Magic);output.Write(a.count);
+      output.Write(Magic);output.Write(a.rate);output.Write(a.count);
       for(int start=0;start<a.count;start+=chunk.Length){
        int n=Math.Min(chunk.Length,a.count-start);
        Marshal.Copy(IntPtr.Add(a.samples,4*start),chunk,0,n);
@@ -98,9 +111,10 @@ public static class KokoroSession {
  static DateTime last;
  public static volatile bool Enabled=true;
  public static int Starts,Requests;
+ public static volatile int IdleSeconds=90;
  public static volatile string LastDevice="";
  public static volatile string Status="Chưa nạp";
- static readonly Timer idle=new Timer(x=>{lock(gate){if(worker!=null&&(DateTime.UtcNow-last).TotalSeconds>=90)Close();}},null,5000,5000);
+ static readonly Timer idle=new Timer(x=>{lock(gate){if(worker!=null&&(DateTime.UtcNow-last).TotalSeconds>=IdleSeconds)Close();}},null,5000,5000);
  static KokoroSession(){AppDomain.CurrentDomain.ProcessExit+=(s,e)=>{if(Monitor.TryEnter(gate))try{Close();}finally{Monitor.Exit(gate);}};}
  static void Close(){
   var p=worker;worker=null;key="";writer=null;reader=null;
@@ -113,19 +127,34 @@ public static class KokoroSession {
   try{if(worker==null||worker.HasExited)return 0;worker.Refresh();return worker.WorkingSet64/1048576;}catch{return 0;}finally{Monitor.Exit(gate);}
  }
  public static void Reset(){lock(gate){Close();failed="";}}
+ static void Wait(Task task,KokoroEngine e){
+  var clock=Stopwatch.StartNew();
+  while(!task.Wait(80)){if(e.Cancelled)throw new OperationCanceledException();if(clock.Elapsed.TotalMinutes>10)throw new TimeoutException();}
+  if(e.Cancelled)throw new OperationCanceledException();
+ }
  static Wave ReadResult(BinaryReader r){
   if(r.ReadInt32()!=Magic)throw new IOException("Invalid PCM header");
-  int n=r.ReadInt32();if(n<1||n>24000*1200)throw new IOException("Invalid PCM length");
+  int rate=r.ReadInt32(),n=r.ReadInt32();if(rate<8000||rate>48000||n<1||n>48000*1200)throw new IOException("Invalid PCM length");
   var samples=new short[n];var bytes=new byte[32768];int total=0;
   while(total<n*2){int got=r.Read(bytes,0,Math.Min(n*2-total,bytes.Length));if(got==0)throw new EndOfStreamException();Buffer.BlockCopy(bytes,0,samples,total,got);total+=got;}
-  return new Wave{Samples=samples,Rate=24000};
+  return new Wave{Samples=samples,Rate=rate};
  }
  public static Wave TryRun(KokoroEngine e,string text,double speed,string voiceBin,int sid){
+  return Run(e,text,speed,voiceBin,sid,false);
+ }
+ // A null text prepares the actual model without synthesizing dummy audio.
+ public static bool Prepare(KokoroEngine e,string voiceBin){
+  return Run(e,null,1,voiceBin,0,true)!=null;
+ }
+ static Wave Run(KokoroEngine e,string text,double speed,string voiceBin,int sid,bool prepare){
+  bool vits=Narration419.Mls(e);
+  string model=vits?(e.Speaker==650?"tom419":"mls419"):"";
+  string label=vits?"Piper":"Kokoro";
   if(!Enabled||Program.SafeMode||(!e.International&&e.Kind!=EngineKind.Kokoro)||e.DeviceMode=="gpu"||
     (e.DeviceMode!="cpu"&&NativeGpu.Installed(e.Root)&&!e.NativeForcedCpu)||Environment.OSVersion.Platform!=PlatformID.Win32NT)return null;
   string root=Path.GetFullPath(e.Root);
   if(!String.Equals(e.Root,AppDomain.CurrentDomain.BaseDirectory,StringComparison.OrdinalIgnoreCase)&&!String.Equals(root.TrimEnd('\\'),Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory).TrimEnd('\\'),StringComparison.OrdinalIgnoreCase))return null;
-  string id=root+"|"+e.Threads+"|"+File.GetLastWriteTimeUtc(e.ModelFile).Ticks+"|"+File.GetLastWriteTimeUtc(Path.Combine(e.VoiceFolder,voiceBin)).Ticks+"|"+voiceBin+"|"+e.Kind;
+  string id=root+"|"+e.Threads+"|"+(vits?model+"|"+File.GetLastWriteTimeUtc(Path.Combine(root,"source",model,"model.onnx")).Ticks+"|"+File.GetLastWriteTimeUtc(Path.Combine(root,"source",model,"tokens.txt")).Ticks:File.GetLastWriteTimeUtc(e.ModelFile).Ticks+"|"+File.GetLastWriteTimeUtc(Path.Combine(e.VoiceFolder,voiceBin)).Ticks+"|"+voiceBin+"|"+e.Kind);
   lock(gate){
    if(id==failed)return null;
    if(e.Cancelled)throw new OperationCanceledException();
@@ -134,19 +163,23 @@ public static class KokoroSession {
      Close();
      if(!File.Exists(Path.Combine(root,"engine",dll))&&!File.Exists(Path.Combine(root,"source","kokoro416",dll))){failed=id;Status="Dùng chế độ tương thích";return null;}
      var info=new ProcessStartInfo(Path.Combine(root,"V15VoiceStudio.exe"),"--kokoro416 "+e.Threads){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=root,RedirectStandardOutput=true,RedirectStandardInput=true,RedirectStandardError=true};
-     info.EnvironmentVariables["BEO_LANG418"]=e.Kind.ToString();info.EnvironmentVariables["BEO_BANK417"]=voiceBin;worker=new Process{StartInfo=info};worker.ErrorDataReceived+=(sender,line)=>{if(line.Data!=null&&Environment.GetEnvironmentVariable("BEO_QA_LOG")=="1")Console.WriteLine("CHILD "+line.Data);};
+     info.EnvironmentVariables["BEO_VITS4111"]=model;info.EnvironmentVariables["BEO_LANG418"]=e.Kind.ToString();info.EnvironmentVariables["BEO_BANK417"]=voiceBin;worker=new Process{StartInfo=info};worker.ErrorDataReceived+=(sender,line)=>{if(line.Data!=null&&Environment.GetEnvironmentVariable("BEO_QA_LOG")=="1")Console.WriteLine("CHILD "+line.Data);};
      worker.Start();worker.BeginErrorReadLine();
      writer=new BinaryWriter(worker.StandardInput.BaseStream);reader=new BinaryReader(worker.StandardOutput.BaseStream);
-     writer.Write((byte)0x4b);writer.Write(Magic);writer.Flush();key=id;Starts++;Status="Đang nạp Kokoro";
+     writer.Write((byte)0x4b);writer.Write(Magic);writer.Flush();key=id;Starts++;last=DateTime.UtcNow;Status="Đang nạp "+label;
+     var initReader=reader;
+     var ready=Task.Run(()=>initReader.ReadInt32());
+     Wait(ready,e);
+     if(ready.Result!=Magic)throw new IOException("Invalid model handshake");
+     last=DateTime.UtcNow;
      if(RenderPerformance.Current!=null)RenderPerformance.Current.Count("KOKORO_MODEL_STARTS");
     }
+    if(prepare){last=DateTime.UtcNow;Status="CPU · "+e.Threads+" luồng · "+label+" đã nạp";return new Wave();}
     var r=reader;var w=writer;
     var task=Task.Run(()=>{var data=Encoding.UTF8.GetBytes(text);w.Write(sid);w.Write((float)Math.Round(speed,3,MidpointRounding.AwayFromZero));w.Write(data.Length);w.Write(data);w.Flush();return ReadResult(r);});
-    var clock=Stopwatch.StartNew();
-    while(!task.Wait(80)){if(e.Cancelled)throw new OperationCanceledException();if(clock.Elapsed.TotalMinutes>10)throw new TimeoutException();}
-    if(e.Cancelled)throw new OperationCanceledException();
+    Wait(task,e);
     Requests++;last=DateTime.UtcNow;
-    Status="CPU · "+e.Threads+" luồng · Kokoro đã nạp";
+    Status="CPU · "+e.Threads+" luồng · "+label+" đã nạp";
     e.ReportDevice(Status);
     if(RenderPerformance.Current!=null)RenderPerformance.Current.Count("KOKORO_PCM_REQUESTS");
     return task.Result;

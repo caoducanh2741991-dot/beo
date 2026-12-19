@@ -21,7 +21,7 @@ public static class VoicevoxHost {
  public static bool Installed{get{try{return File.Exists(Executable)&&File.ReadAllText(Path.Combine(folder,"ready.sha256"))==sha&&Directory.Exists(Path.Combine(folder,"engine_internal"));}catch{return false;}}}
  static void Check(KokoroEngine e){if(e.Cancelled)throw new OperationCanceledException();}
  static void Download(string file,KokoroEngine e,Action<string> tell){
-  var request=(HttpWebRequest)WebRequest.Create(url);request.UserAgent="BeoVoice/4.1.10";request.Timeout=60000;request.ReadWriteTimeout=90000;
+  var request=(HttpWebRequest)WebRequest.Create(url);request.UserAgent="BeoVoice/4.1.11";request.Timeout=60000;request.ReadWriteTimeout=90000;
   ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12;
   using(var cancel=new System.Threading.Timer(s=>{if(e.Cancelled)request.Abort();},null,100,200))
   using(var response=request.GetResponse())
@@ -84,6 +84,7 @@ public static class VoicevoxHost {
  public static void Stop(){lock(gate){StopInternal();}}
  static void StopInternal(){
   if(job!=IntPtr.Zero){CloseHandle(job);job=IntPtr.Zero;}
+  if(port!=0)Narration419.InvalidateSpeakers(port);
   var p=child;child=null;port=0;
   if(p!=null){try{if(!p.WaitForExit(1200))p.Kill();}catch{}p.Dispose();}
  }

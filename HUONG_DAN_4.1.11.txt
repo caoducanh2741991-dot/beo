@@ -1,0 +1,8 @@
+BÉO VOICE STUDIO LITE · 4.1.11
+Cập nhật trực tiếp: Thiết lập → Cập nhật từ ZIP → chọn nguyên file BEO_Voice_Studio_Lite_4.1.11_Update.zip (không giải nén). Lưu phiên trước cập nhật; giữ nguyên dữ liệu và model đã cài.
+- Kokoro và Piper Pháp MLS/Tom: giữ một model CPU trong tiến trình được giám sát. Khi đổi model hoặc thiết lập CPU, nạp lại. Nếu không tương thích, dùng bộ đọc CLI cũ. GPU ONNX vẫn theo chế độ hiện tại.
+- Thiết lập → Hiệu năng → Nạp trước giọng đang chọn. Chỉ nạp thực tế (không tạo âm thanh giả); khi sẵn sàng hãy render ngay. VOICEVOX cũng có thể khởi động trước. Không bắt buộc nạp trước.
+- CPU Tiết kiệm/Cân bằng/Hiệu suất cao giữ model lần lượt 45/90/180 giây không sử dụng. Cấu hình đã đo giữ 90 giây.
+- VOICEVOX: giữ danh sách giọng cục bộ tối đa 60 giây, vẫn tạo audio_query và synthesis riêng cho từng đoạn. Không ghi hai lần WAV trung gian.
+- Không thay đổi tốc độ đọc, tỷ lệ phối giọng, lời, timeline, dữ liệu hàng đợi hoặc định dạng WAV. Giữ tương thích với dữ liệu từ bản trước.
+Nếu ứng dụng không mở: V15VoiceStudio.exe --safe-mode (phiên tạm), hoặc giữ ZIP bản trước và dùng V15Updater.exe. 
