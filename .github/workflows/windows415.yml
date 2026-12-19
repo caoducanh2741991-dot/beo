@@ -1,0 +1,28 @@
+name: BEO 4.1.5 Windows regression
+on:
+  push:
+    branches: [lite-4.1.5]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: f840a0311769d9c41f6aac483c049f83f3d71d09
+          path: previous414
+          persist-credentials: false
+      - name: Build, launch, update and test Kokoro
+        shell: pwsh
+        run: python qa415/windows.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BEO-Windows-415
+          path: BEO_Voice_Studio_Lite_4.1.5_Update.zip
+          if-no-files-found: error

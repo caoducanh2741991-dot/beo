@@ -39,8 +39,36 @@ public sealed class SpeechArchive {
  public static string ModelStamp(KokoroEngine e){if(e.Kind!=EngineKind.Qwen&&e.Kind!=EngineKind.Chatterbox&&e.Kind!=EngineKind.VieNeu)return Stamp(e.ModelFile);string folder=Path.Combine(e.Root,"ai","models",e.ModelFolder??"");var files=Directory.Exists(folder)?Directory.GetFiles(folder,"*",SearchOption.AllDirectories).OrderBy(x=>x,StringComparer.Ordinal).Select(x=>x.Substring(folder.Length)+":"+Stamp(x)).ToList():new List<string>();string worker=Path.Combine(e.Root,"ai","worker.py");if(File.Exists(worker))files.Add("worker:"+StateFiles.Hash(worker));if(e.Kind==EngineKind.Qwen){string tokenizer=Path.Combine(e.Root,"ai","models","qwen_custom","speech_tokenizer","model.safetensors");files.Add("tokenizer:"+Stamp(tokenizer));}return Hash(String.Join("|",files));}
  public static string Key(KokoroEngine e,string text,double speed){string reference=String.IsNullOrEmpty(e.ReferencePath)||!File.Exists(e.ReferencePath)?"":StateFiles.Hash(e.ReferencePath);return Hash(String.Join("\u001f",new[]{"V15-text-1.4.6",e.Root,e.Kind.ToString(),e.ModelFolder,e.VoiceName,e.Speaker.ToString(),reference,e.ReferenceText,e.DeviceMode,ModelStamp(e),speed.ToString("R",CultureInfo.InvariantCulture),e.Kind==EngineKind.Rvc?text+"\u001e"+CommunityVoices.Fingerprint(e):text}));}
  string PathFor(KokoroEngine e,string text,double speed){return Path.Combine(folder,Key(e,text,speed)+".wav");}
- public Wave Get(KokoroEngine e,string text,double speed){if(Refresh)return null;string path=PathFor(e,text,speed);if(!File.Exists(path))return null;try{var wave=Wave.Read(path);if(wave.Rate!=24000||wave.Samples.Length==0)return null;File.SetLastWriteTimeUtc(path,DateTime.UtcNow);e.ReportActivity("Dùng đoạn TXT đã lưu");return wave;}catch{return null;}}
- public void Put(KokoroEngine e,string text,double speed,Wave wave){string path=PathFor(e,text,speed),tmp=path+"."+Guid.NewGuid().ToString("N")+".tmp";try{wave.Resample(24000).Write(tmp);if(File.Exists(path))File.Replace(tmp,path,path+".previous");else File.Move(tmp,path);if(ArchiveMaintenance.Due(folder,wave.Samples.LongLength*2+44))Prune();}finally{try{File.Delete(tmp);}catch{}}}
+ // Keep at most 60 seconds of PCM in this archive, never shared across profiles.
+ sealed class RecentPcm {public string Path;public long Size,Ticks;public short[] Data;}
+ readonly List<RecentPcm> recent=new List<RecentPcm>();
+ const int MaxSamples=24000*60;
+ public Wave Get(KokoroEngine e,string text,double speed){
+  if(Refresh)return null;
+  string path=PathFor(e,text,speed);
+  try{
+   var file=new FileInfo(path);if(!file.Exists)return null;
+   long size=file.Length,ticks=file.LastWriteTimeUtc.Ticks;
+   Wave wave=null;
+   lock(recent){
+    var hit=recent.Find(x=>x.Path==path&&x.Size==size&&x.Ticks==ticks);
+    if(hit!=null)wave=new Wave{Rate=24000,Samples=(short[])hit.Data.Clone()};
+   }
+   if(wave==null){
+    wave=Wave.Read(path);if(wave.Rate!=24000||wave.Samples.Length==0)return null;
+    if(DateTime.UtcNow-file.LastWriteTimeUtc>TimeSpan.FromMinutes(5)){
+     File.SetLastWriteTimeUtc(path,DateTime.UtcNow);file.Refresh();ticks=file.LastWriteTimeUtc.Ticks;
+    }
+    if(wave.Samples.Length<=MaxSamples)lock(recent){
+     recent.RemoveAll(x=>x.Path==path);
+     while(recent.Count>=24||recent.Sum(x=>x.Data.Length)+wave.Samples.Length>MaxSamples)recent.RemoveAt(0);
+     recent.Add(new RecentPcm{Path=path,Ticks=ticks,Size=size,Data=(short[])wave.Samples.Clone()});
+    }
+   }
+   e.ReportActivity("Dùng đoạn TXT đã lưu");return wave;
+  }catch{return null;}
+ }
+ public void Put(KokoroEngine e,string text,double speed,Wave wave){string path=PathFor(e,text,speed),tmp=path+"."+Guid.NewGuid().ToString("N")+".tmp";try{wave.Resample(24000).Write(tmp);if(File.Exists(path))File.Replace(tmp,path,path+".previous");else File.Move(tmp,path);lock(recent)recent.RemoveAll(x=>x.Path==path);if(ArchiveMaintenance.Due(folder,wave.Samples.LongLength*2+44))Prune();}finally{try{File.Delete(tmp);}catch{}}}
  public bool Has(KokoroEngine e,string text,double speed){try{string path=PathFor(e,text,speed);return File.Exists(path)&&Wave.Read(path).Samples.Length>0;}catch{return false;}}
  public bool CanRestore(KokoroEngine e,string text,double speed){return File.Exists(PathFor(e,text,speed)+".previous");}
  public bool Restore(KokoroEngine e,string text,double speed){string path=PathFor(e,text,speed),previous=path+".previous";if(!File.Exists(previous))return false;Wave.Read(previous);string swap=path+".swap";File.Copy(path,swap,true);File.Copy(previous,path,true);File.Copy(swap,previous,true);File.Delete(swap);return true;}

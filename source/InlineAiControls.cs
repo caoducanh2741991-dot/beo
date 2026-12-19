@@ -101,7 +101,7 @@ public partial class MainForm {
  }
  void InlineAiApplied(AiRepairSession p,int id) {
   p.Validate();p.Save();InlineAiRepair.Apply(p,cues,id);pendingAi=p;pendingAiSnapshot=AiRepairSession.SnapshotHash(cues);lastVoiceReport=p.Report;
-  lastOutput=null;openOutput.Enabled=false;waveform=null;wavePanel.Invalidate();readingLive=false;lastAnchorReport=null;
+  lastOutput=null;openOutput.Enabled=false;waveform=null;RefreshWavePanel();readingLive=false;lastAnchorReport=null;
   if(editingJob!=null){editingJob.Cues=cues;editingJob.State=JobState.Queued;editingJob.Error=editingJob.TimelineReport="";editingJob.Warning="Đã sửa tại dòng · cần xuất WAV tổng";editingJob.AiReport=p.Report;editingJob.AiSnapshot=pendingAiSnapshot;RefreshJobs();}
   Populate();SaveSession();
  }

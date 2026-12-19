@@ -52,7 +52,7 @@ namespace V15Voice {public partial class MainForm {
    FlushRenderUi();beoStudioProgress.Finish(result.Status=="FINAL_VERIFIED");cues=result.Cues;lastVoiceReport=result.Bundle.Primary;lastOutput=result.Bundle.Wave;pendingAi=o.AiRepair;pendingAiSnapshot=AiRepairSession.SnapshotHash(cues);
    if(editingJob!=null)SetWorkflowJob(editingJob,result,o);openOutput.Enabled=File.Exists(result.Bundle.Primary);
    if(result.Rendered)waveform=new FileInfo(lastOutput).Length<=32*1024*1024?Wave.Read(lastOutput):null;
-   else waveform=null;wavePanel.Invalidate();status.Text=result.Status+" · "+result.Bundle.Reports.Length+" báo cáo · "+Path.GetFileName(result.Bundle.Primary);
+   else waveform=null;RefreshWavePanel();status.Text=result.Status+" · "+result.Bundle.Reports.Length+" báo cáo · "+Path.GetFileName(result.Bundle.Primary);
   }catch(Exception error){try{if(requested.Length>0){var r=WorkflowPreflightFailure(requested,cues,error,editingJob);status.Text=r.Status+" · báo cáo: "+r.Bundle.Primary;}else status.Text=error.Message;}catch(Exception writeError){status.Text="Không xuất được báo cáo: "+writeError.Message+" · lỗi tác vụ: "+error.Message;}}
   finally{fastUi.Clear();if(active!=null)active.Dispose();active=null;SetBusy(false);CaptureTargetResult(o);Populate();RefreshJobs();SaveSession();}
  }
@@ -70,7 +70,7 @@ namespace V15Voice {public partial class MainForm {
     AnchoredVoice.ConfigureBatch(o,job.Timed,chosenTimeline,selectedTimeline);o.TargetSeconds=job.Timed?0:job.TargetSeconds;o.TargetRaw=o.TargetSeconds>0?Scripts.Stamp(o.TargetSeconds):"";o.ReportContext=contexts[job];o.ReadingChanged=r=>{job.AudioDuration=r.AudioSeconds;job.DurationFinal=r.Final;};
     var result=WorkflowRunner.Run(job.Cues,owner,o,path,o.WorkflowMode,prepare,notify);SetWorkflowJob(job,result,o);if(job.State==JobState.Done)job.RunSettingsKey=BatchValidity.Key(batchKey,job);if(result.Status=="CANCELLED"){job.CheckpointCues=VoiceRenderReport.Snapshot(result.Cues);throw new OperationCanceledException();}return result.Bundle.Wave;
    },(n,m)=>{PublishRenderUi(n,m);},false));
-   FlushRenderUi();openOutput.Enabled=!String.IsNullOrEmpty(lastOutput)||jobs.Any(j=>File.Exists(j.ReportPath));status.Text=(owner.Cancelled?"Đã dừng":"Đã kết thúc tự động")+" · "+jobs.Count(j=>j.State==JobState.Done)+" đạt · "+jobs.Count(j=>j.State==JobState.NeedsReview)+" chưa sửa đạt · "+jobs.Count(j=>j.State==JobState.Failed||j.State==JobState.ImportFailed)+" lỗi · "+jobs.Count(j=>j.State==JobState.TranslationIncomplete)+" thiếu bản Việt.";
+   FlushRenderUi();openOutput.Enabled=!String.IsNullOrEmpty(lastOutput)||jobs.Any(j=>File.Exists(j.ReportPath));status.Text=(owner.Cancelled?"Đã dừng":"Đã kết thúc tự động")+" · "+jobs.Count(j=>j.State==JobState.Done)+" đạt · "+jobs.Count(j=>j.State==JobState.NeedsReview||j.State==JobState.TranslationIncomplete)+" cần kiểm tra · "+jobs.Count(j=>j.State==JobState.Failed||j.State==JobState.ImportFailed)+" lỗi.";
   }catch(Exception error){foreach(var job in jobs.Where(j=>j.Selected&&!(skipFinished.Checked&&j.State==JobState.Done)))try{WorkflowPreflightFailure(OutputFiles.Beside(job.InputPath),job.Cues,error,job);}catch{}status.Text="Không chạy được hàng đợi: "+error.Message;}
   finally{fastUi.Clear();if(active!=null)active.Dispose();active=null;SetBusy(false);if(editingJob!=null)cues=editingJob.Cues;Populate();RefreshJobs();SaveSession();}
  }

@@ -1,0 +1,94 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Drawing;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using System.Runtime.InteropServices;using System.Text;
+using System.Diagnostics;
+using System.Collections.Generic;
+using V15Voice;
+public static class UpgradeUI {
+ const string Sentence="Keep every word from this older Windows project.";
+ static object Field(Form f,string k){return f.GetType().GetField(k,BindingFlags.NonPublic|BindingFlags.Instance).GetValue(f);}
+ static IEnumerable<Control> Walk(Control c){yield return c; foreach(Control child in c.Controls)foreach(var x in Walk(child))yield return x;}
+ delegate bool EnumProc(IntPtr hwnd,IntPtr l);
+ [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc fn,IntPtr l);
+ [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h,EnumProc fn,IntPtr l);
+ [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out int pid);
+ [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,StringBuilder sb,int n);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h,StringBuilder sb,int n);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h,int msg,IntPtr w,string l);
+ [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h,int msg,IntPtr w,IntPtr l);
+ static string NameOf(IntPtr h,bool title=false){
+  var b=new StringBuilder(500);if(title)GetWindowText(h,b,500);else GetClassName(h,b,500);return b.ToString();
+ }
+ static void Pick(string path){
+  int id=Process.GetCurrentProcess().Id;
+  for(int i=0;i<80;i++){
+   Thread.Sleep(250);
+   IntPtr dialog=IntPtr.Zero,edit=IntPtr.Zero;
+   EnumWindows((h,l)=>{
+    int pid;GetWindowThreadProcessId(h,out pid);
+    if(pid==id&&IsWindowVisible(h)){
+     if(i==8)Console.WriteLine(NameOf(h)+" "+NameOf(h,true));
+     if(NameOf(h)=="#32770"&&NameOf(h,true).Contains("ZIP"))dialog=h;
+    }
+    return true;
+   },IntPtr.Zero);
+   if(dialog==IntPtr.Zero)continue;
+   EnumChildWindows(dialog,(h,l)=>{if(IsWindowVisible(h)&&NameOf(h)=="Edit")edit=h;return true;},IntPtr.Zero);
+   if(edit==IntPtr.Zero)continue;
+   SendMessage(edit,12,IntPtr.Zero,path);
+   Thread.Sleep(400);
+   Console.WriteLine("Selected ZIP in "+NameOf(dialog,true));
+   PostMessage(dialog,273,new IntPtr(1),IntPtr.Zero);return;
+  }
+  throw new Exception("Could not select ZIP in Windows dialog");
+ }
+ [STAThread] public static int Main(string[] args){
+  Application.EnableVisualStyles();var f=new MainForm();int result=1;
+  f.Shown+=(s,e)=>f.BeginInvoke((Action)(()=>{
+   try{
+    Console.WriteLine("Opened "+f.Text);
+    if(args.Length>0){
+     string path=Path.Combine(Path.GetDirectoryName(args[0]),"original.txt");File.WriteAllText(path,Sentence);
+     f.GetType().GetMethod("LoadFile",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(f,new object[]{path});
+     var tabs=(TabControl)Field(f,"tabs");tabs.SelectedIndex=3;Application.DoEvents();
+     var b=Walk(tabs.SelectedTab).OfType<Button>().First(x=>x.Text.Contains("Cập nhật từ ZIP"));
+     if(!b.Enabled||!b.Visible)throw new Exception("Update button unavailable");
+     Task.Run(()=>{try{Pick(args[0]);}catch(Exception ex){Console.WriteLine(ex);Environment.Exit(2);}});
+     b.PerformClick();
+     if(!f.Visible)result=0;
+    }else{
+     var cues=(List<Cue>)Field(f,"cues");
+     if(!f.Text.Contains("4.1.5")||cues.Count!=1||cues[0].Text!=Sentence)throw new Exception("Restored text mismatch");
+     Console.WriteLine("PASS Original 4.1.4 TXT restored by 4.1.5");
+     var font=(ComboBox)Field(f,"beoFontPick");
+     var label=(Label)Field(f,"voiceInfo");
+     foreach(var size in new[]{new Size(1440,960),new Size(1100,740)}){
+      f.Size=size;
+      for(int i=0;i<3;i++){
+       font.SelectedIndex=i;Application.DoEvents();
+       if(!label.Visible||label.Parent.ClientSize.Height<font.Font.Height||((Panel)label.Parent).VerticalScroll.Visible)throw new Exception("Voice summary clipped");
+       Console.WriteLine("LAYOUT "+f.Size+" "+font.Text+" voice label="+label.Height+" viewport="+label.Parent.ClientSize.Height+" scroll="+((Panel)label.Parent).VerticalScroll.Visible);
+      }
+     }
+     var wave=(Panel)Field(f,"wavePanel");
+     if(wave.Visible)throw new Exception("Empty wave area");
+     var flags=BindingFlags.Instance|BindingFlags.NonPublic;
+     f.GetType().GetField("waveform",flags).SetValue(f,new Wave{Rate=24000,Samples=new short[100]});
+     f.GetType().GetMethod("RefreshWavePanel",flags).Invoke(f,null);Application.DoEvents();
+     if(!wave.Visible||wave.Height<20)throw new Exception("Wave not visible");
+     Console.WriteLine("PASS collapsible waveform");
+     result=0;
+    }
+   }catch(Exception ex){Console.WriteLine(ex);}
+   if(!f.IsDisposed)f.Close();
+  }));
+  Application.Run(f);return result;
+ }
+}
