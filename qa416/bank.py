@@ -23,4 +23,5 @@ with zipfile.ZipFile(work/portable) as z:
 root=next((work/'Kokoro').rglob(app)).parent
 d=(root/'model/voices.bin').read_bytes()
 print("BANK",len(d),hashlib.sha256(d).hexdigest(),hashlib.sha256(d[len(d)*11//20:len(d)*12//20]).hexdigest(),d[:10])
-print([x[:65] for x in (root/'voice_profiles.tsv').read_text(encoding='utf-8-sig').splitlines() if x.startswith('K:')][:21])
+print("BANK ORDER", [hashlib.sha256(d[i:i+522240]).hexdigest()[:10] for i in range(0,len(d),522240)])
+print(ascii([x[:70] for x in (root/"voice_profiles.tsv").read_text(encoding="utf-8-sig").splitlines() if x.startswith("K:")][:21]))
