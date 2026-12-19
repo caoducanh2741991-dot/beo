@@ -1,0 +1,25 @@
+name: Kokoro 4.1.13 GPU upstream binary inspection
+on:
+  push:
+    branches: [lite-4.1.13]
+    paths: ['.github/workflows/gpu413probe.yml', 'qa416/gpu_probe.py']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pefile
+      - run: python qa416/gpu_probe.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gpu413-upstream
+          path: gpu413-upstream
+          if-no-files-found: error
