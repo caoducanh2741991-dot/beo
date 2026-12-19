@@ -67,13 +67,17 @@ public static class UpgradeUI {
      var cues=(List<Cue>)Field(f,"cues");
      if(!f.Text.Contains("4.1.5")||cues.Count!=1||cues[0].Text!=Sentence)throw new Exception("Restored text mismatch");
      Console.WriteLine("PASS Original 4.1.4 TXT restored by 4.1.5");
+     var pages=(TabControl)Field(f,"tabs");
+     Console.WriteLine("Restored tab "+pages.SelectedIndex);
+     pages.SelectedIndex=0;Application.DoEvents();
      var font=(ComboBox)Field(f,"beoFontPick");
      var label=(Label)Field(f,"voiceInfo");
      foreach(var size in new[]{new Size(1440,960),new Size(1100,740)}){
       f.Size=size;
       for(int i=0;i<3;i++){
        font.SelectedIndex=i;Application.DoEvents();
-       if(!label.Visible||label.Parent.ClientSize.Height<font.Font.Height||((Panel)label.Parent).VerticalScroll.Visible)throw new Exception("Voice summary clipped");
+       Console.WriteLine("SUMMARY visible="+label.Visible+" bounds="+label.Bounds+" panel="+label.Parent.Bounds+" card="+label.Parent.Parent.Bounds+" line="+label.Font.Height);
+       if(!label.Visible||label.ClientSize.Height<label.Font.Height||((Panel)label.Parent).VerticalScroll.Visible)throw new Exception("Voice summary clipped");
        Console.WriteLine("LAYOUT "+f.Size+" "+font.Text+" voice label="+label.Height+" viewport="+label.Parent.ClientSize.Height+" scroll="+((Panel)label.Parent).VerticalScroll.Visible);
       }
      }
