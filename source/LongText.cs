@@ -6,7 +6,7 @@ public static class LongText {
  internal static List<Cue> ParsePlain(string text){
   var result=new List<Cue>();double time=0;foreach(var paragraph in Regex.Split(text.Trim('\uFEFF',' ','\r','\n','\t').Replace("\r\n","\n").Replace("\r","\n"),@"\n\s*\n")){
    string value=Regex.Replace(paragraph.Trim(),@"\s+"," ");if(value.Length==0)continue;var sentences=new List<string>();int start=0;
-   for(int i=0;i<value.Length;i++){char c=value[i];if(".!?".IndexOf(c)<0)continue;if(c=='.'&&((i>0&&i+1<value.Length&&Char.IsDigit(value[i-1])&&Char.IsDigit(value[i+1]))||Abbrev.IsMatch(value.Substring(start,i+1-start))))continue;int end=i+1;while(end<value.Length&&".!?\"”’')]}".IndexOf(value[end])>=0)end++;if(end<value.Length&&!Char.IsWhiteSpace(value[end]))continue;sentences.Add(value.Substring(start,end-start).Trim());start=end;i=end-1;}
+   for(int i=0;i<value.Length;i++){char c=value[i];if(".!?。！？".IndexOf(c)<0)continue;if(c=='.'&&((i>0&&i+1<value.Length&&Char.IsDigit(value[i-1])&&Char.IsDigit(value[i+1]))||Abbrev.IsMatch(value.Substring(start,i+1-start))))continue;int end=i+1;while(end<value.Length&&".!?\"”’')]}".IndexOf(value[end])>=0)end++;if("。！？".IndexOf(c)<0&&end<value.Length&&!Char.IsWhiteSpace(value[end]))continue;sentences.Add(value.Substring(start,end-start).Trim());start=end;i=end-1;}
    if(start<value.Length)sentences.Add(value.Substring(start).Trim());
    foreach(string sentence in sentences.Where(x=>x.Length>0)){
     // Keep whole sentences when possible; bounded clauses for abnormally long sentences.

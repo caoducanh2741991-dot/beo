@@ -14,4 +14,24 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python qa416/probe.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: BEO-Windows-417
+          run-id: 50476408054
+          github-token: ${{ github.token }}
+          path: baseline
+      - name: Build, launch, update and test Kokoro
+        shell: pwsh
+        run: python qa416/windows.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BEO-Windows-418
+          path: BEO_Voice_Studio_Lite_4.1.8_Update.zip
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-evidence-418
+          path: evidence
+          if-no-files-found: ignore

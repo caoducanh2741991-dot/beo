@@ -24,6 +24,7 @@ public static class KokoroSession {
   [FieldOffset(152)] public IntPtr data;
   [FieldOffset(160)] public float scale;
   [FieldOffset(176)] public IntPtr lexicon;
+  [FieldOffset(184)] public IntPtr language;
   [FieldOffset(424)] public int sentences;
   [FieldOffset(440)] public float silence;
  }
@@ -53,8 +54,8 @@ public static class KokoroSession {
    Directory.SetCurrentDirectory(root);
    var strings=new System.Collections.Generic.List<IntPtr>();
    Func<string,IntPtr> arg=x=>{var p=Marshal.StringToHGlobalAnsi(x);strings.Add(p);return p;};
-   Config c=new Config{threads=threads,provider=arg("cpu"),model=arg("model/model.onnx"),voices=arg("model/"+Path.GetFileName(Environment.GetEnvironmentVariable("BEO_BANK417")??"voices.bin")),
-    tokens=arg("model/tokens.txt"),data=arg("model/espeak-ng-data"),lexicon=arg("model/lexicon-us-en.txt"),scale=1,sentences=1,silence=.2f};
+   string lang=Environment.GetEnvironmentVariable("BEO_LANG418");Config c=new Config{threads=threads,provider=arg("cpu"),model=arg("model/model.onnx"),voices=arg("model/"+Path.GetFileName(Environment.GetEnvironmentVariable("BEO_BANK417")??"voices.bin")),
+    tokens=arg("model/tokens.txt"),data=arg("model/espeak-ng-data"),language=lang=="French"?arg("fr"):IntPtr.Zero,lexicon=lang=="French"?IntPtr.Zero:arg(lang=="Japanese"?"source/intl418/kana.txt":"model/lexicon-us-en.txt"),scale=1,sentences=1,silence=.2f};
    var input=new BinaryReader(Console.OpenStandardInput());
    var output=new BinaryWriter(Console.OpenStandardOutput());
    var t=SherpaOnnxCreateOfflineTts(ref c);
@@ -120,11 +121,11 @@ public static class KokoroSession {
   return new Wave{Samples=samples,Rate=24000};
  }
  public static Wave TryRun(KokoroEngine e,string text,double speed,string voiceBin,int sid){
-  if(!Enabled||Program.SafeMode||e.Kind!=EngineKind.Kokoro||e.DeviceMode=="gpu"||
+  if(!Enabled||Program.SafeMode||(!e.International&&e.Kind!=EngineKind.Kokoro)||e.DeviceMode=="gpu"||
     (e.DeviceMode!="cpu"&&NativeGpu.Installed(e.Root)&&!e.NativeForcedCpu)||Environment.OSVersion.Platform!=PlatformID.Win32NT)return null;
   string root=Path.GetFullPath(e.Root);
   if(!String.Equals(e.Root,AppDomain.CurrentDomain.BaseDirectory,StringComparison.OrdinalIgnoreCase)&&!String.Equals(root.TrimEnd('\\'),Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory).TrimEnd('\\'),StringComparison.OrdinalIgnoreCase))return null;
-  string id=root+"|"+e.Threads+"|"+File.GetLastWriteTimeUtc(e.ModelFile).Ticks+"|"+File.GetLastWriteTimeUtc(Path.Combine(e.VoiceFolder,voiceBin)).Ticks+"|"+voiceBin;
+  string id=root+"|"+e.Threads+"|"+File.GetLastWriteTimeUtc(e.ModelFile).Ticks+"|"+File.GetLastWriteTimeUtc(Path.Combine(e.VoiceFolder,voiceBin)).Ticks+"|"+voiceBin+"|"+e.Kind;
   lock(gate){
    if(id==failed)return null;
    if(e.Cancelled)throw new OperationCanceledException();
@@ -133,7 +134,7 @@ public static class KokoroSession {
      Close();
      if(!File.Exists(Path.Combine(root,"engine",dll))&&!File.Exists(Path.Combine(root,"source","kokoro416",dll))){failed=id;Status="Dùng chế độ tương thích";return null;}
      var info=new ProcessStartInfo(Path.Combine(root,"V15VoiceStudio.exe"),"--kokoro416 "+e.Threads){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=root,RedirectStandardOutput=true,RedirectStandardInput=true,RedirectStandardError=true};
-     info.EnvironmentVariables["BEO_BANK417"]=voiceBin;worker=new Process{StartInfo=info};worker.ErrorDataReceived+=(sender,line)=>{if(line.Data!=null&&Environment.GetEnvironmentVariable("BEO_QA_LOG")=="1")Console.WriteLine("CHILD "+line.Data);};
+     info.EnvironmentVariables["BEO_LANG418"]=e.Kind.ToString();info.EnvironmentVariables["BEO_BANK417"]=voiceBin;worker=new Process{StartInfo=info};worker.ErrorDataReceived+=(sender,line)=>{if(line.Data!=null&&Environment.GetEnvironmentVariable("BEO_QA_LOG")=="1")Console.WriteLine("CHILD "+line.Data);};
      worker.Start();worker.BeginErrorReadLine();
      writer=new BinaryWriter(worker.StandardInput.BaseStream);reader=new BinaryReader(worker.StandardOutput.BaseStream);
      writer.Write((byte)0x4b);writer.Write(Magic);writer.Flush();key=id;Starts++;Status="Đang nạp Kokoro";

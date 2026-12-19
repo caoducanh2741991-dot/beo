@@ -1,0 +1,4 @@
+BÉO Voice Studio Lite 4.1.8
+Tạo voice → Ngôn ngữ → Français · France hoặc 日本語 · Nhật Bản. Chọn CPU để dùng bộ đọc nhanh. Nhập TXT hoặc SRT viết bằng ngôn ngữ đã chọn. Phần mềm không dịch lời.
+FR · Siwis gốc và 3 bản pha có mô tả công thức. JP · Alpha, Gongitsune, Nezumi, Tebukuro, Kumo. Tên riêng, số và từ đa nghĩa nên ghi theo cách đọc bằng kana. Nghe thử trước khi chạy hàng đợi.
+Từ điển Nhật IPADIC và LibNMeCab 0.10.2, xem thông tin trong source/intl418. Nguồn Kokoro-82M, https://huggingface.co/hexgrad/Kokoro-82M.

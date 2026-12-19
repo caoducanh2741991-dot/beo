@@ -125,7 +125,7 @@ public sealed class Wave {
   short[] output=new short[last-first+1];Array.Copy(Samples,first,output,0,output.Length);return new Wave{Rate=Rate,Samples=output};
  }
 }
-public enum EngineKind { Kokoro, LibriTTS, Kitten, Piper, Qwen, Chatterbox, VieNeu, Rvc }
+public enum EngineKind { Kokoro, LibriTTS, Kitten, Piper, Qwen, Chatterbox, VieNeu, Rvc, French, Japanese }
 public class KokoroEngine : IDisposable {
  public SpeechCache PreviewCache;public SpeechArchive Archive;public VoiceRenderReport RunReport;
  public virtual Wave GetSpeech(string text,double speed,string output){
@@ -144,7 +144,8 @@ public class KokoroEngine : IDisposable {
  public string Root; public int Speaker=3,Threads=2; public EngineKind Kind=EngineKind.Kokoro;public string ModelFolder="";public bool Libri {get{return Kind==EngineKind.LibriTTS;}set{Kind=value?EngineKind.LibriTTS:EngineKind.Kokoro;}} public volatile bool Cancelled;
  public string Executable {get{return Path.Combine(Root,"engine",Environment.OSVersion.Platform==PlatformID.Win32NT?"sherpa-onnx-offline-tts.exe":"sherpa-onnx-offline-tts");}}
  public virtual void Cancel(){Cancelled=true;if(rvc!=null)rvc.Cancel();if(external!=null)external.Cancel();}
- public string VoiceFolder {get{if(Kind==EngineKind.Rvc)return Path.Combine(CommunityVoices.RvcHome(Root),"weights");return Path.Combine(Root,Kind==EngineKind.Kokoro?"model":Kind==EngineKind.LibriTTS?"libritts":Kind==EngineKind.Kitten?"kitten":ModelFolder);}}
+ public bool International {get{return Kind==EngineKind.French||Kind==EngineKind.Japanese;}}
+ public string VoiceFolder {get{if(Kind==EngineKind.Rvc)return Path.Combine(CommunityVoices.RvcHome(Root),"weights");return Path.Combine(Root,(International||Kind==EngineKind.Kokoro)?"model":Kind==EngineKind.LibriTTS?"libritts":Kind==EngineKind.Kitten?"kitten":ModelFolder);}}
  public string ModelFile {get{if(Kind==EngineKind.Rvc)return CommunityVoices.RvcModel(Root);return Path.Combine(VoiceFolder,Kind==EngineKind.LibriTTS?"en_US-libritts_r-medium.onnx":"model.onnx");}}
  public virtual void SelectSpeaker(string role){if(RunReport!=null)RunReport.SelectVoice(role=="B"?"B":"A","",this);}
  public virtual void CheckFiles(){
@@ -152,7 +153,7 @@ public class KokoroEngine : IDisposable {
   if(Kind==EngineKind.Qwen||Kind==EngineKind.Chatterbox||Kind==EngineKind.VieNeu){ExternalSpeech.Check(this);return;}
   if(Kind==EngineKind.Piper&&ModelFolder!="piper_john"&&ModelFolder!="piper_kristin")throw new Exception("Bộ giọng Piper chưa được cài hoặc không được hỗ trợ.");
   var required=new List<string>{Executable,ModelFile,Path.Combine(VoiceFolder,"tokens.txt")};
-  if(Kind==EngineKind.Kokoro||Kind==EngineKind.Kitten)required.Add(Path.Combine(VoiceFolder,"voices.bin"));
+  if(International||Kind==EngineKind.Kokoro||Kind==EngineKind.Kitten)required.Add(Path.Combine(VoiceFolder,"voices.bin"));
   if(Kind==EngineKind.Kokoro)required.Add(Path.Combine(VoiceFolder,"lexicon-us-en.txt"));
   foreach(string p in required)if(!File.Exists(p))throw new Exception("Thiếu tệp: "+p+". Hãy cài lại bộ đầy đủ.");
   if(!Directory.Exists(Path.Combine(VoiceFolder,"espeak-ng-data")))throw new Exception("Thiếu bộ phát âm offline. Hãy cài lại bộ đầy đủ.");
@@ -163,7 +164,8 @@ public class KokoroEngine : IDisposable {
   if(Cancelled)throw new OperationCanceledException();
   if(Kind==EngineKind.Rvc){if(rvc==null)rvc=new RvcSpeech(this);return rvc.Generate(text,speed,output);}
   if(Kind==EngineKind.Qwen||Kind==EngineKind.Chatterbox||Kind==EngineKind.VieNeu){if(external==null)external=new ExternalSpeech(this);return external.Generate(text,speed,output);}
-  int mapped=Speaker;string voiceBin=Kind==EngineKind.Kokoro?Mix417.Resolve(Root,Speaker,out mapped):"voices.bin";var pcm=KokoroSession.TryRun(this,text,speed,voiceBin,mapped);
+  if(Kind==EngineKind.Japanese)text=Intl418.Japanese(Root,text);
+  int mapped=Speaker;string voiceBin=Kind==EngineKind.Kokoro?Mix417.Resolve(Root,Speaker,out mapped):Kind==EngineKind.French?Intl418.French(Root):"voices.bin";var pcm=KokoroSession.TryRun(this,text,speed,voiceBin,mapped);
   if(pcm!=null){if(!String.IsNullOrEmpty(output))pcm.Write(output);return pcm.TrimEdges();}
   // sherpa's command-line parser can lose non-ANSI characters on Windows.
   string model=VoiceFolder, modelFile=ModelFile;
@@ -181,7 +183,7 @@ public class KokoroEngine : IDisposable {
    else nativeOutput=leaf;
   }
   string args="--debug=0 --num-threads="+Threads+" --sid="+mapped+" --speed="+speed.ToString("0.000",CultureInfo.InvariantCulture)+" --output-filename="+Q(nativeOutput)+" ";
-  if(Kind==EngineKind.Kokoro)args+="--kokoro-model="+Q(modelFile)+" --kokoro-voices="+Q(Path.Combine(model,voiceBin))+" --kokoro-tokens="+Q(Path.Combine(model,"tokens.txt"))+" --kokoro-data-dir="+Q(Path.Combine(model,"espeak-ng-data"))+" --kokoro-lexicon="+Q(Path.Combine(model,"lexicon-us-en.txt"))+" ";
+  if(International||Kind==EngineKind.Kokoro)args+="--kokoro-model="+Q(modelFile)+" --kokoro-voices="+Q(Path.Combine(model,voiceBin))+" --kokoro-tokens="+Q(Path.Combine(model,"tokens.txt"))+" --kokoro-data-dir="+Q(Path.Combine(model,"espeak-ng-data"))+(Kind==EngineKind.French?" --kokoro-lang=fr":Kind==EngineKind.Japanese?" --kokoro-lexicon="+Q(Path.Combine(Root,"source","intl418","kana.txt")):" --kokoro-lexicon="+Q(Path.Combine(model,"lexicon-us-en.txt")))+" ";
   else if(Kind==EngineKind.Kitten)args+="--kitten-model="+Q(modelFile)+" --kitten-voices="+Q(Path.Combine(model,"voices.bin"))+" --kitten-tokens="+Q(Path.Combine(model,"tokens.txt"))+" --kitten-data-dir="+Q(Path.Combine(model,"espeak-ng-data"))+" ";
   else args+="--vits-noise-scale-w=0 --vits-model="+Q(modelFile)+" --vits-tokens="+Q(Path.Combine(model,"tokens.txt"))+" --vits-data-dir="+Q(Path.Combine(model,"espeak-ng-data"))+" ";
   args+=Q(text);
