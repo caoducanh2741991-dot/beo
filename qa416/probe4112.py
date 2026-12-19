@@ -15,9 +15,12 @@ with zipfile.ZipFile(base/'baseline/BEO_Voice_Studio_Lite_4.1.11_Update.zip') as
   if n.startswith('payload/'):
    f=root/n[len('payload/'):];f.parent.mkdir(parents=True,exist_ok=True);f.write_bytes(z.read(n))
 shutil.copy(base/'build/V15VoiceStudio.exe',root)
-run(csc,'/nologo','/codepage:65001','/platform:x64','/main:WarmUi4112','/out:'+str(root/'WarmUi4112.exe'),'/reference:'+str(root/'V15VoiceStudio.exe'),*refs,qa/'WarmUi4112.cs',cwd=src)
-install=work/'InstallVV.cs'
-install.write_text('using System;using V15Voice;class InstallVV {static void Main(){using(var e=new KokoroEngine{Kind=EngineKind.Japanese,Speaker=900})VoicevoxHost.Install(e,Console.WriteLine);}}')
-run(csc,'/nologo','/codepage:65001','/platform:x64','/main:InstallVV','/out:'+str(root/'InstallVV.exe'),'/reference:'+str(root/'V15VoiceStudio.exe'),*refs,install,cwd=src)
-run(root/'InstallVV.exe',cwd=root,timeout=420)
-run(root/'WarmUi4112.exe',cwd=root,timeout=180)
+run(csc,'/nologo','/codepage:65001','/platform:x64','/main:Probe4112','/out:'+str(root/'Probe4112.exe'),'/reference:'+str(root/'V15VoiceStudio.exe'),*refs,qa/'Probe4112.cs',cwd=src)
+(root/'prepack.ini').write_text('SessionConfig.session.disable_prepacking=1\n')
+for sequence in [[(2,3,0),(2,3,1),(1,3,0),(4,3,0)],[(4,3,0),(1,3,0),(2,3,1),(2,3,0)]]:
+  for threads,sid,off in sequence:
+    os.environ['BEO_TEST_PREPACK4112']=str(off)
+    run(root/'Probe4112.exe',threads,sid,cwd=root,timeout=120)
+os.environ['BEO_TEST_PREPACK4112']='0'
+for sid in [11,123670]:
+  run(root/'Probe4112.exe',4,sid,cwd=root,timeout=120)

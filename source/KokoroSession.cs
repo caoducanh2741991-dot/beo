@@ -69,6 +69,7 @@ public static class KokoroSession {
     // The C API treats numeric zero as unspecified. Near-zero preserves CLI noise-scale-w=0.
     c=new Config{threads=threads,provider=arg("cpu"),vitsModel=arg(v+"model.onnx"),vitsTokens=arg(v+"tokens.txt"),vitsData=arg("model/espeak-ng-data"),noise=.667f,noiseW=1e-12f,lengthScale=1,sentences=1,silence=.2f};
    }
+   if(String.IsNullOrEmpty(vits)&&Environment.GetEnvironmentVariable("BEO_TEST_PREPACK4112")=="1")c.provider=arg("cpu:prepack.ini");
    var input=new BinaryReader(Console.OpenStandardInput());
    var output=new BinaryWriter(Console.OpenStandardOutput());
    var t=SherpaOnnxCreateOfflineTts(ref c);
