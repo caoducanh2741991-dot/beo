@@ -22,14 +22,15 @@ class MixTest {
    if(Math.Abs(expected-BitConverter.ToSingle(bin,sid*522240+i))>0.00001)throw new Exception("weights");
   }
   Console.WriteLine("PASS all 130560 blend values");
+  Check(bin.Length==54*522240,"54 slots with custom voice");
   var keys=new System.Collections.Generic.HashSet<string>();
   using(var e=new KokoroEngine{Root=root,Threads=2,DeviceMode="cpu"}){
-   foreach(var p in voices.Where(x=>x.Speaker>=20).Concat(new[]{custom})){
+   foreach(var p in new[]{custom}.Concat(voices.Where(x=>x.Speaker>=20))){
     e.Speaker=p.Speaker;var wave=e.Generate("The river was quiet today.",1,Path.Combine(dir,"sample.wav"));
     if(wave.Duration<.45||!wave.Samples.Any(v=>Math.Abs((int)v)>300))throw new Exception("empty "+p.Name);
     using(var hash=System.Security.Cryptography.SHA256.Create())if(!keys.Add(Convert.ToBase64String(hash.ComputeHash(File.ReadAllBytes(Path.Combine(dir,"sample.wav"))))))throw new Exception("identical");
    }
-   Check(keys.Count==35&&KokoroSession.Starts==1,"35 new and custom WAV files, one model load");
+   Check(keys.Count==35&&KokoroSession.Starts==2,"35 new and custom WAV files, two banks");
    KokoroSession.Enabled=false;e.Speaker=id;
    Check(e.Generate("We walked home.",1,Path.Combine(dir,"cli.wav")).Duration>.4,"Custom mix CLI fallback");
   }

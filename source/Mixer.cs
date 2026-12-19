@@ -68,7 +68,10 @@ public static class Mix417 {
    long time=File.GetLastWriteTimeUtc(src).Ticks;
    bool ready=home==root&&time==stamp&&File.Exists(bank);
    if(id<20&&!ready)return "voices.bin";
-   if(ready&&(id<30||map.TryGetValue(id,out sid)))return leaf;
+   if(ready&&(id<30||map.TryGetValue(id,out sid))){
+    if(id>=100000){known.Remove(id);known.Insert(0,id);}
+    return leaf;
+   }
    if(id>=30&&(id<100000||id>=140000||Code(A(id),B(id),id%100)!=id))throw new Exception("Mã giọng không hợp lệ.");
    byte[] raw=File.ReadAllBytes(src),extras=File.ReadAllBytes(Path.Combine(root,"source","nicole417.bin"));
    if(raw.Length!=54*Size||extras.Length!=2*Size)throw new Exception("Gói giọng không tương thích.");
@@ -78,14 +81,18 @@ public static class Mix417 {
     using(var file=File.Create(tmp)){
      file.Write(raw,0,28*Size);file.Write(extras,0,extras.Length);
      float[] mix=new float[Size/4];byte[] buffer=new byte[Size];
-     foreach(int k in known.Concat(new[]{id}).Where(x=>x>=100000).Distinct()){
+     // Sherpa requires exactly 54 slots. Keep the current and most recently used mixes resident.
+     var selected=new[]{id}.Concat(known.Where(k=>map.ContainsKey(k))).Concat(known).Where(x=>x>=100000).Distinct().Take(24);
+     foreach(int k in selected){
       int a=A(k)*mix.Length,b=B(k)*mix.Length;float w=k%100/100f;
       for(int i=0;i<mix.Length;i++)mix[i]=values[a+i]*w+values[b+i]*(1-w);
       Buffer.BlockCopy(mix,0,buffer,0,Size);file.Write(buffer,0,Size);next[k]=30+next.Count;
      }
+     file.SetLength(54L*Size);
     }
     if(File.Exists(dest))File.Replace(tmp,dest,null);else File.Move(tmp,dest);
    }finally{if(File.Exists(tmp))File.Delete(tmp);}
+   if(id>=100000){known.Remove(id);known.Insert(0,id);}
    bank=dest;map=next;home=root;stamp=time;sid=id<30?id:map[id];return leaf;
   }
  }
