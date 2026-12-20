@@ -6,6 +6,8 @@ import xml.etree.ElementTree as ET
 if os.environ.get('GITHUB_ACTIONS')!='true' or os.environ.get('RUNNER_ENVIRONMENT')!='github-hosted':
     raise RuntimeError('Only on disposable GitHub runners')
 os.environ["BEO_QA_LOG"]="1"
+sys.stdout.reconfigure(encoding="utf-8",errors="replace")
+sys.stderr.reconfigure(encoding="utf-8",errors="replace")
 base = Path(__file__).resolve().parents[1]
 src, qa = base/'source', base/'qa416'
 work = Path(tempfile.mkdtemp(prefix='BEO QA 416 '))
@@ -118,8 +120,10 @@ def loud(folder,source,tag,extra=False):
     dest=work/(tag+'.wav')
     cmd=[str(folder/'Loudness510.exe'),str(source),str(dest),'-18']
     if extra:cmd.append('edge')
-    result=sp.run(cmd,cwd=folder,check=True,timeout=240,capture_output=True,text=True,encoding='utf-8',errors='replace')
+    result=sp.run(cmd,cwd=folder,check=False,timeout=240,capture_output=True,text=True,encoding='utf-8',errors='replace')
     print(result.stdout,flush=True)
+    if result.stderr:print(result.stderr,flush=True)
+    result.check_returncode()
     m=re.search(r'LOUDNESS_RESULT (\S+) (\S+) (\S+) (\S+)',result.stdout)
     assert m,result.stdout
     return tuple(float(x.replace('-Infinity','-inf')) for x in m.groups()),dest,result.stdout
