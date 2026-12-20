@@ -1,0 +1,23 @@
+name: BEO 5.0 compact UI preflight
+on:
+  push:
+    branches: [qa-5.0-ui]
+permissions:
+  contents: read
+jobs:
+  ui:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python qa416/ui_preflight.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: UI-preflight-evidence-500
+          path: evidence
