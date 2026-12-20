@@ -117,6 +117,10 @@ namespace V15Voice {public partial class MainForm {
   // Explicit reorder, independent of drop-to-import.
   var reorder=new ContextMenuStrip();reorder.Items.Add("Đưa file lên",null,(s,e)=>MoveQueue50(-1));reorder.Items.Add("Đưa file xuống",null,(s,e)=>MoveQueue50(1));reorder.Items.Add("Chỉ chọn file lỗi",null,(s,e)=>{if(busy)return;ActivateQueue50();foreach(var j in jobs)j.Selected=j.State==JobState.Failed||j.State==JobState.ImportFailed;RefreshBeoRows();SaveSession();});jobGrid.ContextMenuStrip=reorder;
   unifiedReady50=true;LayoutWorkspace50();RefreshDetail50();StartMetrics50();
+  // On a short Windows desktop, start with the detail pane folded so the
+  // queue still shows the promised seven-to-eight complete rows. The user
+  // can open Chi tiết immediately; taller desktops keep the pane open.
+  Shown+=(s,e)=>{if(beoBatchLayout.ClientSize.Height<650*beoAppearance.Scale/100f){detailsOpen50=false;LayoutWorkspace50();RefreshDetail50();}};
  }
  void MoveQueue50(int delta){if(busy||jobGrid.CurrentRow==null)return;int i=jobGrid.CurrentRow.Index,n=i+delta;if(n<0||n>=jobs.Count)return;var job=jobs[i];switching50=true;try{jobs.RemoveAt(i);jobs.Insert(n,job);RefreshJobs();jobGrid.CurrentCell=jobGrid.Rows[n].Cells[1];}finally{switching50=false;}ActivateQueue50();SaveSession();}
  void LayoutWorkspace50(){
