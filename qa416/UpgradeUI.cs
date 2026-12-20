@@ -66,8 +66,8 @@ public static class UpgradeUI {
      if(!f.Visible)result=0;
     }else{
      var cues=(List<Cue>)Field(f,"cues");
-     if(!f.Text.Contains("5.1")||cues.Count!=1||cues[0].Text!=Sentence)throw new Exception("Restored text mismatch");
-     Console.WriteLine("PASS Original 4.1.13 TXT restored by 5.1");
+     if(!f.Text.Contains("5.2")||cues.Count!=1||cues[0].Text!=Sentence)throw new Exception("Restored text mismatch");
+     Console.WriteLine("PASS Original 4.1.13 TXT restored by 5.2");
      var pages=(TabControl)Field(f,"tabs");
      Console.WriteLine("Restored tab "+pages.SelectedIndex);
      pages.SelectedIndex=0;Application.DoEvents();

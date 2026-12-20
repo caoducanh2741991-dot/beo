@@ -1,4 +1,7 @@
-# BÉO Voice Studio Lite 4.1.5
+# BÉO Voice Studio Lite 5.2 — clone quality (development)
+This branch is based on the exact released 5.1 commit bf80fb831eea16087005a9a5f8e6132e6e7a8687. The new clone workflow reviews reference signal/quiet gaps and source true peak, defaults new Qwen profiles to exact-transcript conditioning, supports explicit embedding-only mode, and auditions both modes sequentially using the same new sentence at 1x without persistent WAV cache. User profiles may be duplicated rather than overwritten. VieNeu and Chatterbox keep their previous models. All reference processing remains offline.
+No claim of improved speaker similarity until listening and model checks are completed. The Qwen A/B CPU evaluation uses the official public model-card reference, independent ECAPA cosine and tiny.en ASR. The VieNeu CPU check exercises the pinned SDK's real offline selftest. No physical RTX 2070 is available in hosted CI.
+No new model weights/runtime in the update. Release only after every 5.2 CI job passes. See HUONG_DAN_5.2.txt.\n\n# BÉO Voice Studio Lite 4.1.5
 
 Nhánh này chứa mã nguồn và quy trình tạo bản cập nhật cho Windows x64. Các tệp EXE ở thư mục gốc thuộc bản cũ. Không dùng chúng để mở bản 4.1.5.
 

@@ -21,7 +21,7 @@ public static class VoicevoxHost {
  public static bool Installed{get{try{return File.Exists(Executable)&&File.ReadAllText(Path.Combine(folder,"ready.sha256"))==sha&&Directory.Exists(Path.Combine(folder,"engine_internal"));}catch{return false;}}}
  static void Check(KokoroEngine e){if(e.Cancelled)throw new OperationCanceledException();}
  static void Download(string file,KokoroEngine e,Action<string> tell){
-  var request=(HttpWebRequest)WebRequest.Create(url);request.UserAgent="BeoVoice/5.1";request.Timeout=60000;request.ReadWriteTimeout=90000;
+  var request=(HttpWebRequest)WebRequest.Create(url);request.UserAgent="BeoVoice/5.2";request.Timeout=60000;request.ReadWriteTimeout=90000;
   ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12;
   using(var cancel=new System.Threading.Timer(s=>{if(e.Cancelled)request.Abort();},null,100,200))
   using(var response=request.GetResponse())

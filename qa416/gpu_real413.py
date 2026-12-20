@@ -42,7 +42,7 @@ with os.add_dll_directory(str(gpu)),os.add_dll_directory(str(api)):
   method=getattr(lib,name);method.restype=ctypes.c_char_p
   value=method();print('NATIVE',name,value,flush=True);assert expected in value
  print('PASS official GPU C API loads against exact installed GPU ORT',flush=True)
-sp.run(['cmd','/c','BUILD_APP_510.cmd'],cwd=src,check=True)
+sp.run(['cmd','/c','BUILD_APP_520.cmd'],cwd=src,check=True)
 env=os.environ.copy();env['BEO_CUDA413']='1'
 run=sp.run([str(root/'V15VoiceStudio.exe'),'--kokoro416','2'],cwd=root,env=env,input=b'K'+(41624000).to_bytes(4,'little'),capture_output=True,timeout=60)
 print('CUDA child exit',run.returncode,ascii(run.stderr.decode('utf-8',errors='replace')),flush=True)
