@@ -280,13 +280,17 @@ repeat=(raw*((7200000+len(raw)-1)//len(raw)))[:7200000]
 fixture=work/'spoken.wav'
 with wave.open(str(fixture),'wb') as w:
     w.setparams((1,2,24000,0,'NONE','not compressed'));w.writeframes(repeat.tobytes())
-ffmpeg=next(root.rglob('ffmpeg.exe'))
+# The pinned minimal Windows FFmpeg deliberately lacks alimiter.
+# Generate deterministic headroom-controlled spoken PCM using Python only.
+def write_pcm(path,samples):
+    with wave.open(str(path),'wb') as w:
+        w.setparams((1,2,24000,0,'NONE','not compressed'));w.writeframes(samples.tobytes())
 linear=work/'linear.wav'
-run(ffmpeg,'-v','error','-y','-i',fixture,'-af','volume=4,alimiter=limit=0.1:level=0:latency=1,volume=2',linear)
+write_pcm(linear,array.array('h',(round(6553*math.tanh(x/1000)) for x in repeat)))
 # Force dynamic fallback with a greater-than-12 dB boost required while
 # retaining real speech; silence uses the exact legacy copy branch.
 quiet=work/'quiet.wav'
-run(ffmpeg,'-v','error','-y','-i',fixture,'-af','volume=-28dB',quiet)
+write_pcm(quiet,array.array('h',(round(x*10**(-28/20)) for x in repeat)))
 silence=work/'silence.wav'
 with wave.open(str(silence),'wb') as w:
     w.setparams((1,2,24000,0,'NONE','not compressed'));w.writeframes(bytes(24000*2*4))

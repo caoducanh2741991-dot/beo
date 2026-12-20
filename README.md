@@ -33,6 +33,6 @@ Manifest 5.0.0 tương ứng assembly 5.0.0.0 để updater cũ so sánh Major/M
 
 ## 5.1 — kiểm thử hiệu năng cân âm lượng
 Nền tảng 5.0 (commit c692f50766be61adfed95e8297b5a1f051647b92).
-Cân âm lượng EBU R128 thử gain tuyến tính khi có đủ khoảng peak/LRA; xác minh đầu ra trước khi xuất; nếu không đạt, dùng nguyên đường loudnorm 2 lượt 5.0. Giữ số sample, tần số, timecode, tất cả nguồn giọng và dữ liệu người dùng.
+Cân âm lượng EBU R128 dùng chế độ loudnorm tuyến tính của FFmpeg đi kèm (không cần bộ lọc ebur128/alimiter bổ sung), áp gain PCM theo khối khi có đủ khoảng peak/LRA, xác minh LUFS/true peak ở 192 kHz và số sample trước khi xuất; nếu không đạt, dùng nguyên đường loudnorm 2 lượt 5.0. Giữ số sample, tần số, timecode, tất cả nguồn giọng và dữ liệu người dùng.
 Không thay đổi giao diện hay chạy nhiều model GPU song song. Tối ưu hàng đợi song song hậu kỳ cần một vòng kiểm thử độc lập, chưa triển khai.
 Biên dịch bằng source/BUILD_APP_510.cmd. Windows CI đối chứng với ZIP 5.0 đã phát hành, đo cả Logan SRT không cache và cùng PCM trước/sau.
