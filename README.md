@@ -24,3 +24,5 @@ Gói chỉ thay ứng dụng, trình cập nhật và mã nguồn liên quan. Gi
 
 ## Lite 4.1.14 — Kokoro queue
 The update preserves 4.1.13's pinned Kokoro CPU/CUDA, Piper and VOICEVOX runtime/model payloads. Fresh SRT rendering is now shared by Studio and Queue, bypasses natural WAV and fitted-cue checkpoints, and explicitly reruns selected completed items without overwriting previous outputs. Queue Kokoro preloading and scoped GPU file retention preserve the opt-in CUDA worker. Origin summaries and loudness phase timings are measured in every report. No claim of a new RTX hardware test is made by Windows CI.
+
+If the optional breath sample folder is absent, Auto continues without inserted samples and writes a warning; invalid custom samples still fail explicitly.

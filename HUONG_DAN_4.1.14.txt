@@ -6,3 +6,5 @@ BÉO VOICE STUDIO LITE 4.1.14 — HÀNG ĐỢI KOKORO
 5. Cột Kết quả / lỗi và báo cáo mỗi file có thống kê nguồn audio theo đơn vị: tạo mới, cache, hỗn hợp, chưa có lượt; không đếm cache là render GPU mới. KOKORO_CUDA_STARTS hoặc KOKORO_CUDA_WARM_REUSE; KOKORO_CUDA_REQUESTS; TTS_REQUEST chỉ đo lần này. WARM_REUSE nghĩa là model đã nạp trước hoặc ở file trước. Không suy đoán thiết bị của audio cache.
 6. Tối ưu ghép WAV khóa SRT: cân âm lượng vẫn dùng hai lượt loudnorm/LUFS như trước, xác minh số mẫu, tránh sao chép cả WAV trung gian thêm một lần. LOUDNESS_MEASURE, LOUDNESS_APPLY, WAV_NORMALIZE, WAV_STAGE_MOVE giúp đo khâu hoàn thiện. Không cộng các bước lồng nhau.
 7. Đo thực tế RTX 2070 với SRT A/B 5 phút, lần lượt CPU và GPU, cùng giọng Liam, tốc độ 1.0, Khóa SRT, không cache. Muốn đo nguội, tắt tự nạp và giải phóng model trước mỗi lượt. Báo cáo 4.1.13 trên máy người dùng: CPU 8 luồng 66.197s, GPU đã nạp trước 29.539s; cùng A 50 đoạn, 0 cache, FINAL_VERIFIED cả hai. CI Windows không GPU không xác nhận tốc độ phần cứng RTX 2070.
+
+8. Auto hơi thở: nếu thiếu bộ mẫu tùy chọn, vẫn tạo voice và ghi chú trong báo cáo; mẫu riêng không hợp lệ vẫn báo lỗi.

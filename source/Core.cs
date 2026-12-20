@@ -235,8 +235,12 @@ public sealed class BreathTrack {
  readonly List<Wave> samples=new List<Wave>();readonly RenderOptions options;int sentences,index;double last=-100;
  public BreathTrack(RenderOptions o,string root){
   options=o;if(o.Breathing==BreathMode.None)return;
-  string[] files=o.Breathing==BreathMode.Custom&&!String.IsNullOrWhiteSpace(o.BreathPath)?new[]{o.BreathPath}:Directory.GetFiles(Path.Combine(root,"breaths"),"*.wav").OrderBy(x=>x,StringComparer.Ordinal).ToArray();
-  if(files.Length==0)throw new Exception("Thiếu bộ mẫu hơi thở. Cài lại bản cập nhật hoặc chọn Không dùng.");
+  string folder=Path.Combine(root,"breaths");
+  string[] files=o.Breathing==BreathMode.Custom&&!String.IsNullOrWhiteSpace(o.BreathPath)?new[]{o.BreathPath}:Directory.Exists(folder)?Directory.GetFiles(folder,"*.wav").OrderBy(x=>x,StringComparer.Ordinal).ToArray():new string[0];
+  if(files.Length==0){
+   if(o.Breathing==BreathMode.Auto){if(o.Performance!=null)o.Performance.Count("BREATH_AUTO_NO_SAMPLES");return;}
+   throw new Exception("Thiếu bộ mẫu hơi thở. Cài lại bản cập nhật hoặc chọn Không dùng.");
+  }
   foreach(string file in files){Wave w=Wave.Read(file).TrimEdges();if(w.Duration>2)throw new Exception("Mẫu hơi thở dài quá 2 giây. Hãy chọn WAV ngắn hơn.");samples.Add(w);}
  }
  public Wave After(Cue cue,int rate,double room=Double.MaxValue){

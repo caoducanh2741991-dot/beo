@@ -17,7 +17,7 @@ static class Queue414{
    f.Shown+=async(s,e)=>{try{
     var queue=(TabPage)F(f,"batchPage");((TabControl)F(f,"tabs")).SelectedTab=queue;
     var auto=(CheckBox)F(f,"autoWarm4112");auto.Checked=false;((ComboBox)F(f,"cpuChoice")).SelectedIndex=1;((ComboBox)F(f,"devicePicker")).SelectedIndex=2;
-    ((ComboBox)F(f,"voiceMode")).SelectedIndex=0;((ComboBox)F(f,"batchMode")).SelectedIndex=1;((CheckBox)F(f,"normalizeLoudness")).Checked=true;
+    ((ComboBox)F(f,"voiceMode")).SelectedIndex=0;((ComboBox)F(f,"batchMode")).SelectedIndex=1;((CheckBox)F(f,"normalizeLoudness")).Checked=true;((ComboBox)F(f,"breathMode")).SelectedIndex=0;
     Call(f,"SelectVoice","K:15");var fresh=(CheckBox)F(f,"freshSrt413");var toggle=(CheckBox)F(f,"freshQueue414");var skip=(CheckBox)F(f,"skipFinished");skip.Checked=true;
     Check(toggle.Visible&&!toggle.Checked&&!fresh.Checked,"queue has visible opt-in fresh control, default off");
     string dir=Path.Combine(Path.GetTempPath(),"beo414q"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(dir);
@@ -35,8 +35,9 @@ static class Queue414{
     }else Console.WriteLine("SKIP preloading due to runner free RAM");
     int startsBefore=KokoroSession.Starts,req=KokoroSession.Requests;
     await (Task)Call(f,"RunWorkflowBatch");
+    Console.WriteLine("QUEUE DEBUG status="+((Label)F(f,"status")).Text+" starts="+(KokoroSession.Starts-startsBefore)+" requests="+(KokoroSession.Requests-req)+" key="+Call(f,"Key"));foreach(var q in jobs)Console.WriteLine(q.Name+" "+q.Selected+" "+q.State+" "+q.Error+" "+q.StackTrace);
     Check(KokoroSession.Requests-req==4&&KokoroSession.Starts-startsBefore<=1,"normal queue shares one persistent CPU model across two files");
-    var selected=jobs.Take(2).ToArray();foreach(var j in selected){Verify(j,"normal");Check(Report(j).Contains("LOUDNESS_MEASURE:")&&Report(j).Contains("LOUDNESS_APPLY:"),"instrumentation retains actual two-pass normalization");}
+    var selected=jobs.Take(2).ToArray();foreach(var j in selected){Verify(j,"normal");Check(Report(j).Contains("LOUDNESS_MEASURE:")&&Report(j).Contains("LOUDNESS_APPLY:"),"instrumentation retains actual two-pass normalization");Check(Report(j).Contains("BREATH_AUTO_NO_SAMPLES:")&&Report(j).Contains("Auto hơi thở không tìm thấy mẫu WAV"),"missing optional breath pack explicitly reported without aborting");}
     var oldOutputs=selected.Select(j=>j.OutputPath).ToArray();var oldHashes=oldOutputs.Select(StateFiles.Hash).ToArray();
     var before=CacheHashes((string)F(f,"stateDir"));Check(before.Count>0,"real checkpoint/cache fixture populated");
     Check(jobs[2].State==JobState.Queued&&String.IsNullOrEmpty(jobs[2].OutputPath),"unselected source untouched");
