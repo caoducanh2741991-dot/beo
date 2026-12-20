@@ -17,8 +17,21 @@ public static class Unified50Tests {
     grid.CurrentCell=grid.Rows[4].Cells[1];Application.DoEvents();Check(((List<Cue>)F(form,"cues"))[0].Text=="Original story number 4.","selection shows corresponding unchanged script");
     Call(form,"MoveQueue50",1);Check(jobs[5].InputPath==paths[4]&&grid.CurrentRow.Index==5,"reorder keeps selected source");
     Call(form,"ActivateDraft50",true);Check(!(bool)F(form,"queueView50")&&((List<Cue>)F(form,"cues"))[0].Text=="A distinct restored draft remains untouched.","switching preserves prior TXT draft");
+    Application.DoEvents();Check(script.Visible&&script.Height>script.ColumnHeadersHeight,"draft keeps the script visible on a compact Windows desktop");
     Call(form,"ActivateQueue50");Check((bool)F(form,"queueView50"),"switch back to queue without discarding draft");
-    form.Size=new Size(1440,960);Application.DoEvents();Call(form,"LayoutWorkspace50");Check(grid.DisplayedRowCount(false)<=8&&grid.DisplayedRowCount(false)>=7,"seven to eight complete rows at reference size");
+    form.Size=new Size(1440,960);Application.DoEvents();Call(form,"LayoutWorkspace50");Application.DoEvents();
+    Console.WriteLine("QUEUE LAYOUT form="+form.Size+" queue="+grid.Bounds+" header="+grid.ColumnHeadersHeight+" row="+grid.Rows[0].Height+" complete="+grid.DisplayedRowCount(false)+" details="+F(form,"detailsOpen50"));
+    Check(grid.DisplayedRowCount(false)<=8&&grid.DisplayedRowCount(false)>=7,"seven to eight complete rows at reference size");
+    var tools=(FlowLayoutPanel)F(form,"batchTools");int toolBottom=tools.ClientSize.Height-(tools.HorizontalScroll.Visible?SystemInformation.HorizontalScrollBarHeight:0);
+    Check(tools.Controls.Cast<Control>().All(c=>c.Bottom<=toolBottom),"toolbar buttons are not vertically clipped by scrolling");
+    string proof=Environment.GetEnvironmentVariable("BEO_SHOTS");
+    if(!String.IsNullOrEmpty(proof))using(var bmp=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(bmp,new Rectangle(0,0,form.Width,form.Height));bmp.Save(Path.Combine(proof,"Queue.png"));}
+    var toggle=(Button)F(form,"detailToggle50");if((bool)F(form,"detailsOpen50"))toggle.PerformClick();
+    form.GetType().GetField("waveform",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(form,new Wave{Rate=24000,Samples=new short[100]});
+    Call(form,"RefreshWavePanel");Application.DoEvents();
+    var wave=(Panel)F(form,"wavePanel");Check(wave.Visible&&wave.Height>=20&&script.Visible,"new waveform automatically reveals folded queue details");
+    toggle.PerformClick();Call(form,"RefreshWavePanel");Check(!wave.Visible,"manual collapse remains respected for the same waveform");
+    form.GetType().GetField("waveform",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(form,null);Call(form,"RefreshWavePanel");
     var bad=jobs[0];bad.State=JobState.Failed;bad.Error="Detailed diagnostic should not fill the screen";bad.StackTrace="Native trace";
     Call(form,"RefreshBeoRows");Check(Convert.ToString(grid.Rows[0].Cells["Trạng thái"].Value)=="Lỗi"&&Convert.ToString(grid.Rows[0].Cells["Kết quả / lỗi"].Value)=="Xem báo cáo","error row is compact; diagnostic retained");
     Check(bad.Error.Contains("Detailed diagnostic")&&bad.StackTrace=="Native trace","diagnostic remains in data");

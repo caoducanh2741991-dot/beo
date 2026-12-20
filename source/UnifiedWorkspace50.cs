@@ -1,6 +1,6 @@
 using System;using System.IO;using System.Linq;using System.Drawing;using System.Windows.Forms;using System.Collections.Generic;using System.Threading.Tasks;
 namespace V15Voice {public partial class MainForm {
- bool layoutWorking50;bool unifiedReady50,queueView50,switching50,detailsOpen50=true,advancedOpen50;string lastUiError50="";
+ bool layoutWorking50;bool unifiedReady50,queueView50,switching50,detailsOpen50=true,advancedOpen50;string lastUiError50="";Wave layoutWave50;
  TableLayoutPanel detailHost50,actionHost50,metricBar50;FlowLayoutPanel actions50,advanced50;Button detailToggle50,draftButton50,advancedToggle50,report50;Label detailTitle50;Control waveHost50;
  readonly ToolTip tips50=new ToolTip();readonly ResourceSampler50 sampler50=new ResourceSampler50();
  Timer metricTimer50;bool sampling50;Label[] metrics50;
@@ -8,7 +8,7 @@ namespace V15Voice {public partial class MainForm {
  Draft50 draft50;
  void InitializeWorkspace50(bool restored){
   if(!restored&&jobs.Count>0)ActivateQueue50();
-  else{queueView50=false;RefreshBeoSummary();RefreshDetail50();}
+  else{queueView50=false;detailsOpen50=true;LayoutWorkspace50();RefreshBeoSummary();RefreshDetail50();}
  }
  void RememberDraft50(){
   draft50=new Draft50{Cues=cues,Path=sourcePath,Hash=proseFileHash,Target=textTargetValue.Text,TargetEnabled=textTargetEnabled.Checked,Prose=proseInput,Mode=mode.SelectedIndex,Output=lastOutput,Report=lastVoiceReport,Wave=waveform,Warmed=warmHasInput};
@@ -17,18 +17,18 @@ namespace V15Voice {public partial class MainForm {
  void ActivateDraft50(bool restore=true){
   if(!unifiedReady50||switching50)return;
   switching50=true;try{
-   bool wasQueue=queueView50;queueView50=false;editingJob=null;
+   bool wasQueue=queueView50;queueView50=false;editingJob=null;detailsOpen50=true;
    if(wasQueue&&restore&&draft50!=null){var d=draft50;proseInput=d.Prose;cues=d.Cues;sourcePath=d.Path;proseFileHash=d.Hash;lastOutput=d.Output;lastVoiceReport=d.Report;waveform=d.Wave;readingLive=false;settingTarget=true;try{textTargetEnabled.Checked=d.TargetEnabled;textTargetValue.Text=d.Target;}finally{settingTarget=false;}mode.SelectedIndex=d.Mode;Populate();RefreshWavePanel();SelectStudioSettings(proseInput);WarmInputChanged(d.Warmed);}
-   jobGrid.ClearSelection();jobGrid.CurrentCell=null;RefreshBeoSummary();RefreshDetail50();
+   jobGrid.ClearSelection();jobGrid.CurrentCell=null;LayoutWorkspace50();RefreshBeoSummary();RefreshDetail50();
   }finally{switching50=false;}
  }
  void ActivateQueue50(){
   if(!unifiedReady50||switching50||busy||jobs.Count==0)return;
   switching50=true;try{
-   if(!queueView50)RememberDraft50();queueView50=true;
+   if(!queueView50){RememberDraft50();detailsOpen50=beoBatchLayout.ClientSize.Height>=650*beoAppearance.Scale/100f;}queueView50=true;
    if(jobGrid.CurrentRow==null&&jobGrid.Rows.Count>0)jobGrid.CurrentCell=jobGrid.Rows[0].Cells[1];
    if(jobGrid.CurrentRow!=null&&jobGrid.CurrentRow.Index<jobs.Count){var j=jobs[jobGrid.CurrentRow.Index];if(!Object.ReferenceEquals(editingJob,j)){waveform=null;RefreshWavePanel();EditQueued();}}
-   RefreshBeoSummary();RefreshDetail50();RefreshVoiceAdvice(true);
+   LayoutWorkspace50();RefreshBeoSummary();RefreshDetail50();RefreshVoiceAdvice(true);
   }finally{switching50=false;}
  }
  void SyncQueueSelection50(){
@@ -85,7 +85,10 @@ namespace V15Voice {public partial class MainForm {
   detailBar.Controls.Add(detailTitle50,0,0);detailBar.Controls.Add(report50,1,0);detailBar.Controls.Add(detailToggle50,2,0);left50.Controls.Add(detailBar,0,3);
   detailHost50=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=3,ColumnCount=1,Margin=Padding.Empty};
   detailHost50.RowStyles.Add(new RowStyle(SizeType.Absolute,24));detailHost50.RowStyles.Add(new RowStyle(SizeType.Percent,100));detailHost50.RowStyles.Add(new RowStyle(SizeType.Absolute,68));info.AutoEllipsis=true;info.Font=new Font("Segoe UI",9);detailHost50.Controls.Add(info,0,0);detailHost50.Controls.Add(grid,0,1);detailHost50.Controls.Add(waveHost50,0,2);left50.Controls.Add(detailHost50,0,4);
-  updateWaveLayout=()=>{bool show=waveform!=null;wavePanel.Visible=show;detailHost50.RowStyles[2].Height=show?108:68;};
+  updateWaveLayout=()=>{bool show=waveform!=null;bool newWave=show&&!Object.ReferenceEquals(layoutWave50,waveform);layoutWave50=waveform;wavePanel.Visible=show;detailHost50.RowStyles[2].Height=show?108:68;
+   // A new preview or final waveform must be visible even when the queue was folded.
+   // A subsequent manual collapse remains respected until a new waveform arrives.
+   if(newWave)detailsOpen50=true;LayoutWorkspace50();};
   beoBatchLayout.Controls.Remove(beoBatchLeft);beoBatchLeft=left50;beoBatchLayout.Controls.Add(left50,0,0);
   // Keep native language/voice selection, sample, favorites, all advanced panels.
   var side=beoBatchSide;var oldSide=side.Controls.Cast<Control>().ToArray();
@@ -110,17 +113,16 @@ namespace V15Voice {public partial class MainForm {
   actionHost50=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=2,Margin=Padding.Empty};actionHost50.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,520));actionHost50.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));actionHost50.RowStyles.Add(new RowStyle(SizeType.Absolute,44));actionHost50.RowStyles.Add(new RowStyle(SizeType.Absolute,0));actionHost50.Controls.Add(actions50,0,0);BuildResourceBar50();actionHost50.Controls.Add(metricBar50,1,0);beoBatchLayout.Controls.Add(actionHost50,0,1);beoBatchLayout.SetColumnSpan(actionHost50,2);
   // Retain hidden control ownership, then remove the obsolete tab and its navigation.
   old.Controls.Remove(hidden);hidden.Visible=false;batchPage.Controls.Add(hidden);hidden.SendToBack();tabs.TabPages.Remove(old);old.Dispose();batchPage.Text="Tạo voice";
-  jobGrid.AutoSizeRowsMode=DataGridViewAutoSizeRowsMode.None;jobGrid.DefaultCellStyle.WrapMode=DataGridViewTriState.False;jobGrid.AllowUserToResizeRows=false;jobGrid.Columns["duration50"].DisplayIndex=2;jobGrid.Columns["eta"].DisplayIndex=4;
+  jobGrid.AutoSizeRowsMode=DataGridViewAutoSizeRowsMode.None;jobGrid.DefaultCellStyle.WrapMode=DataGridViewTriState.False;jobGrid.AllowUserToResizeRows=false;jobGrid.Margin=Padding.Empty;jobGrid.Columns["duration50"].DisplayIndex=2;jobGrid.Columns["eta"].DisplayIndex=4;
   jobGrid.CellClick+=(s,e)=>{if(busy||e.RowIndex<0||e.ColumnIndex<0)return;ActivateQueue50();if(jobGrid.Columns[e.ColumnIndex].Name=="Kết quả / lỗi"){var j=jobs[e.RowIndex];if(j.State==JobState.Done)OpenUnifiedResult50();else ShowReport50(j);}};
   jobGrid.CurrentCellChanged+=(s,e)=>{if(unifiedReady50&&!refreshingJobs&&!switching50&&queueView50&&!busy)SyncQueueSelection50();};
   jobGrid.KeyDown+=(s,e)=>{if(busy||jobGrid.CurrentRow==null)return;if(e.KeyCode==Keys.Enter){ActivateQueue50();e.Handled=true;e.SuppressKeyPress=true;}};
   // Explicit reorder, independent of drop-to-import.
   var reorder=new ContextMenuStrip();reorder.Items.Add("Đưa file lên",null,(s,e)=>MoveQueue50(-1));reorder.Items.Add("Đưa file xuống",null,(s,e)=>MoveQueue50(1));reorder.Items.Add("Chỉ chọn file lỗi",null,(s,e)=>{if(busy)return;ActivateQueue50();foreach(var j in jobs)j.Selected=j.State==JobState.Failed||j.State==JobState.ImportFailed;RefreshBeoRows();SaveSession();});jobGrid.ContextMenuStrip=reorder;
   unifiedReady50=true;LayoutWorkspace50();RefreshDetail50();StartMetrics50();
-  // On a short Windows desktop, start with the detail pane folded so the
-  // queue still shows the promised seven-to-eight complete rows. The user
-  // can open Chi tiết immediately; taller desktops keep the pane open.
-  Shown+=(s,e)=>{if(beoBatchLayout.ClientSize.Height<650*beoAppearance.Scale/100f){detailsOpen50=false;LayoutWorkspace50();RefreshDetail50();}};
+  // A resize event on the actual panel also handles Windows work-area limits,
+  // which can clamp the requested form size on small or scaled displays.
+  beoBatchLayout.SizeChanged+=(s,e)=>LayoutWorkspace50();
  }
  void MoveQueue50(int delta){if(busy||jobGrid.CurrentRow==null)return;int i=jobGrid.CurrentRow.Index,n=i+delta;if(n<0||n>=jobs.Count)return;var job=jobs[i];switching50=true;try{jobs.RemoveAt(i);jobs.Insert(n,job);RefreshJobs();jobGrid.CurrentCell=jobGrid.Rows[n].Cells[1];}finally{switching50=false;}ActivateQueue50();SaveSession();}
  void LayoutWorkspace50(){
@@ -138,9 +140,24 @@ namespace V15Voice {public partial class MainForm {
   beoBatchLayout.RowStyles[1].Height=compact?(int)(82*k):(int)(50*k);
   foreach(Control c in actions50.Controls){c.Height=(int)(36*k);c.Margin=new Padding(0,2,6,2);}
   runBatch.MinimumSize=new Size((int)(150*k),(int)(36*k));
-  beoBatchLeft.RowStyles[0].Height=(int)(43*k);beoBatchLeft.RowStyles[1].Height=(int)(25*k);beoBatchLeft.RowStyles[3].Height=(int)(38*k);
-  int row=(int)(36*k),head=(int)(36*k);int available=Math.Max(row+head,beoBatchLayout.ClientSize.Height-(int)beoBatchLayout.RowStyles[1].Height-(int)(106*k)-(detailsOpen50?125:0));
-  int count=Math.Min(8,Math.Max(1,(available-head)/row));int rowsHeight=head+row*count+3;
+  int toolbarHeight=(int)(36*k),toolbarWidth=0;
+  foreach(Control c in batchTools.Controls){
+   // WinForms autosizing otherwise clips the button text above the scrollbar.
+   c.AutoSize=false;c.MinimumSize=System.Drawing.Size.Empty;c.Margin=new Padding(0,2,4,2);
+   c.Height=Math.Max(toolbarHeight,c.Font.Height+12);c.Width=Math.Max((int)(60*k),TextRenderer.MeasureText(c.Text,c.Font).Width+22);toolbarWidth+=c.Width+c.Margin.Horizontal;
+   toolbarHeight=Math.Max(toolbarHeight,c.Height);
+  }
+  int leftWidth=beoBatchLayout.ClientSize.Width-sideWidth-beoBatchLeft.Margin.Horizontal;
+  int toolHeight=toolbarHeight+6+(toolbarWidth>leftWidth?SystemInformation.HorizontalScrollBarHeight:0);
+  beoBatchLeft.RowStyles[0].Height=toolHeight;beoBatchLeft.RowStyles[1].Height=(int)(25*k);beoBatchLeft.RowStyles[3].Height=(int)(38*k);
+  // Draft mode gives most space to the script; queue mode gives it to the files.
+  // Reserve actual detail space (including the waveform) rather than just its title.
+  int row=(int)((compact||beoBatchLayout.ClientSize.Height<650*k?32:36)*k),head=(int)(34*k);
+  int detailReserve=detailsOpen50?(waveform!=null?250:200):0;
+  int available=Math.Max(row+head,beoBatchLayout.ClientSize.Height-(int)beoBatchLayout.RowStyles[1].Height-toolHeight-(int)(63*k)-detailReserve);
+  int count=Math.Min(8,Math.Max(1,(available-head-2)/row));
+  if(!queueView50)count=Math.Min(count,Math.Min(2,Math.Max(1,jobs.Count)));
+  int rowsHeight=head+row*count+2;
   beoBatchLeft.RowStyles[2].Height=rowsHeight;detailHost50.Visible=detailsOpen50;
   jobGrid.RowTemplate.MinimumHeight=row;jobGrid.RowTemplate.Height=row;jobGrid.ColumnHeadersHeight=head;jobGrid.DefaultCellStyle.Padding=new Padding(3);
   foreach(DataGridViewRow r in jobGrid.Rows){if(r.MinimumHeight!=row)r.MinimumHeight=row;if(r.Height!=row)r.Height=row;}

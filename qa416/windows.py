@@ -81,6 +81,9 @@ def check_ui(name):
     compile_test(name,ui,*files,qa/'tests'/(name+'.cs'))
     test(name,ui)
 
+early_evidence=base/'evidence'
+early_evidence.mkdir(exist_ok=True)
+os.environ['BEO_SHOTS']=str(early_evidence)
 for name in ['Lite412QueueUiTests','Lite412UiTests','Unified50Tests']:
     try:
         check_ui(name)
