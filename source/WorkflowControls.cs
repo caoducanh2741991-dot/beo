@@ -33,7 +33,7 @@ namespace V15Voice {public partial class MainForm {
  }
  void SetWorkflowJob(BatchJob job,WorkflowResult result,RenderOptions options){
   if(result.SourceHash.Length>0)job.SourceHash=result.SourceHash;job.Cues=VoiceRenderReport.Snapshot(result.Cues);job.OutputPath=result.Bundle.Wave;job.ReportPath=result.Bundle.Primary;job.ShortReportPath=result.Bundle.Changes;job.WorkflowMode=options.WorkflowMode;
-  job.RepairSession=options.AiRepair;job.AiReport=options.AiRepair==null?"":options.AiRepair.Report;job.AiSnapshot=options.AiRepair==null?"":AiRepairSession.SnapshotHash(result.Cues);job.RepairMode=options.Anchored?2:options.Locked?0:-1;
+  job.AudioOrigins=options.RunReport==null?"":options.RunReport.AudioOriginSummary();job.RepairSession=options.AiRepair;job.AiReport=options.AiRepair==null?"":options.AiRepair.Report;job.AiSnapshot=options.AiRepair==null?"":AiRepairSession.SnapshotHash(result.Cues);job.RepairMode=options.Anchored?2:options.Locked?0:-1;
   job.FailureCode=result.Status=="FINAL_VERIFIED"?"":result.Status;job.StackTrace=result.Error==null?"":result.Error.ToString();job.Error=result.Rendered?"":result.Error==null?result.Status:result.Error.Message;job.Warning=result.Status=="TRANSLATION_INCOMPLETE"?"Bản Việt của câu đã sửa chưa đủ; xem báo cáo ngắn.":"";
   job.State=result.Status=="FINAL_VERIFIED"?JobState.Done:result.Status=="TRANSLATION_INCOMPLETE"?JobState.TranslationIncomplete:result.Status=="NEEDS_REVIEW"?JobState.NeedsReview:result.Status=="CANCELLED"?JobState.Cancelled:JobState.Failed;
   if(result.Rendered){job.AudioDuration=FinalAudio.PcmFrames(result.Bundle.Wave)/24000.0;job.DurationFinal=true;}else{job.AudioDuration=0;job.DurationFinal=false;}
@@ -47,12 +47,13 @@ namespace V15Voice {public partial class MainForm {
   try{
    ReadGrid();if(requested.Length==0)using(var d=new SaveFileDialog{Filter="WAV|*.wav",FileName="kich_ban.wav",Title="Nơi lưu kết quả",OverwritePrompt=false}){if(d.ShowDialog()!=DialogResult.OK)return;requested=d.FileName;}
    o=Options();o.WorkflowMode=WorkflowChoice;o.ReportContext=ReportContext(sourcePath,cues,editingJob);var settings=CaptureSettings();var prepare=WorkflowChoice==2?AutoAiPreparation(settings):null;o.Translator=WorkflowChoice==2?new LocalAi(root,settings.Device):null;
-   active=RunEngine(cues);var owner=active;
-   if(freshSrt413.Checked){
+   bool fresh=freshSrt413.Checked;
+   if(fresh){
     if(!o.Locked||o.Anchored||o.Prose||TwoSpeakers||WorkflowChoice!=1){status.Text="Đo không cache chỉ dành cho SRT khóa timeline, một giọng.";return;}
-    if(active.Kind!=EngineKind.Kokoro){status.Text="Đo SRT không cache 4.1.13 chỉ dành cho Kokoro.";return;}
-    owner.BypassAudioCache=true;o.ReuseLockedAudio=false;
+    if(!Key().StartsWith("K:",StringComparison.Ordinal)){status.Text="Đo SRT không cache 4.1.14 chỉ dành cho Kokoro.";return;}
+    o.ReuseLockedAudio=false;
    }
+   active=fresh?NewFreshEngine414():RunEngine(cues);var owner=active;
    SetBusy(true);if(player!=null)player.Stop();progress.Value=0;
    fastUi.Clear();beoStudioProgress.Begin();var result=await Task.Run(()=>WorkflowRunner.Run(cues,owner,o,requested,o.WorkflowMode,prepare,(n,m)=>{beoStudioProgress.Update(n,m);PublishRenderUi(n,m);}));
    FlushRenderUi();beoStudioProgress.Finish(result.Status=="FINAL_VERIFIED");cues=result.Cues;lastVoiceReport=result.Bundle.Primary;lastOutput=result.Bundle.Wave;pendingAi=o.AiRepair;pendingAiSnapshot=AiRepairSession.SnapshotHash(cues);
@@ -66,8 +67,14 @@ namespace V15Voice {public partial class MainForm {
   try{
    var selectedJobs=jobs.Where(j=>j.Selected).ToList();if(selectedJobs.Count==0){status.Text="Thêm/chọn file SRT/TXT trước khi chạy.";return;}beoActiveJobs=selectedJobs;
    foreach(var old in selectedJobs.Where(j=>j.State==JobState.Done&&j.WorkflowMode!=WorkflowChoice)){old.State=JobState.Queued;old.Progress.Restore(0,0,false);}
+   bool fresh=freshSrt413.Checked;int chosenTimeline=batchMode.SelectedIndex,selectedTimeline=mode.SelectedIndex;
+   bool lockQueue=chosenTimeline==1||chosenTimeline==0&&selectedTimeline!=2;
+   if(fresh&&(!lockQueue||TwoSpeakers||!Key().StartsWith("K:",StringComparison.Ordinal)||selectedJobs.Any(j=>!j.Timed||j.State==JobState.ImportFailed))){status.Text="Tạo mới không cache: chọn toàn SRT hợp lệ, một giọng Kokoro và Khóa timeline tất cả.";return;}
    var o=OptionsForRun(false);o.WorkflowMode=WorkflowChoice;o.KeepModelWarmInBatch=true;var settings=CaptureSettings();string batchKey=BatchRunKey(settings);batchUtilityCancelled=false;fastUi.Clear();SetBusy(true);await Task.Run(()=>{foreach(var j in selectedJobs){if(batchUtilityCancelled)throw new OperationCanceledException();BatchValidity.Refresh(j,BatchValidity.Key(batchKey,j));}});var prepare=WorkflowChoice==2?AutoAiPreparation(settings):null;o.Translator=WorkflowChoice==2?new LocalAi(root,settings.Device):null;
-   active=RunEngine(selectedJobs.Where(j=>j.State!=JobState.ImportFailed).SelectMany(j=>j.Cues).ToList());var owner=active;bool skip=skipFinished.Checked;int chosenTimeline=batchMode.SelectedIndex,selectedTimeline=mode.SelectedIndex;
+   if(fresh&&selectedJobs.Any(j=>!j.Timed||j.State==JobState.ImportFailed)){status.Text="Nguồn thay đổi hoặc không phải SRT hợp lệ; chưa bắt đầu phép đo không cache.";return;}
+   active=fresh?NewFreshEngine414():RunEngine(selectedJobs.Where(j=>j.State!=JobState.ImportFailed).SelectMany(j=>j.Cues).ToList());var owner=active;
+   if(fresh){if(owner.Kind!=EngineKind.Kokoro){status.Text="Tạo mới không cache chỉ hỗ trợ Kokoro.";return;}owner.BypassAudioCache=true;o.ReuseLockedAudio=false;}
+   bool skip=skipFinished.Checked&&!fresh;
    var contexts=jobs.ToDictionary(j=>j,j=>ReportContext(j.InputPath,j.Cues,j));SetBusy(true);if(player!=null)player.Stop();
    // Invalid inputs also receive exactly the selected report set.
    foreach(var bad in selectedJobs.Where(j=>j.State==JobState.ImportFailed).ToList()){WorkflowPreflightFailure(OutputFiles.Beside(bad.InputPath),bad.Cues,new IOException("INPUT_ERROR: "+bad.Error),bad);bad.State=JobState.ImportFailed;}
@@ -78,7 +85,7 @@ namespace V15Voice {public partial class MainForm {
    },(job,path,notify)=>{
     if(job.FailureCode=="INPUT_ERROR"&&job.Cues.Count==0){job.State=JobState.Failed;return "";}
     AnchoredVoice.ConfigureBatch(o,job.Timed,chosenTimeline,selectedTimeline);o.TargetSeconds=job.Timed?0:job.TargetSeconds;o.TargetRaw=o.TargetSeconds>0?Scripts.Stamp(o.TargetSeconds):"";o.ReportContext=contexts[job];o.ReadingChanged=r=>{job.AudioDuration=r.AudioSeconds;job.DurationFinal=r.Final;};
-    var result=WorkflowRunner.Run(job.Cues,owner,o,path,o.WorkflowMode,prepare,notify);SetWorkflowJob(job,result,o);if(job.State==JobState.Done)job.RunSettingsKey=BatchValidity.Key(batchKey,job);if(result.Status=="CANCELLED"){job.CheckpointCues=VoiceRenderReport.Snapshot(result.Cues);throw new OperationCanceledException();}return result.Bundle.Wave;
+    WorkflowResult result;using(KokoroSession.KeepGpuDuringFile(owner))result=WorkflowRunner.Run(job.Cues,owner,o,path,o.WorkflowMode,prepare,notify);SetWorkflowJob(job,result,o);if(job.State==JobState.Done)job.RunSettingsKey=BatchValidity.Key(batchKey,job);if(result.Status=="CANCELLED"){job.CheckpointCues=VoiceRenderReport.Snapshot(result.Cues);throw new OperationCanceledException();}return result.Bundle.Wave;
    },(n,m)=>{PublishRenderUi(n,m);},false));
    FlushRenderUi();openOutput.Enabled=!String.IsNullOrEmpty(lastOutput)||jobs.Any(j=>File.Exists(j.ReportPath));status.Text=(owner.Cancelled?"Đã dừng":"Đã kết thúc tự động")+" · "+jobs.Count(j=>j.State==JobState.Done)+" đạt · "+jobs.Count(j=>j.State==JobState.NeedsReview||j.State==JobState.TranslationIncomplete)+" cần kiểm tra · "+jobs.Count(j=>j.State==JobState.Failed||j.State==JobState.ImportFailed)+" lỗi.";
   }catch(Exception error){foreach(var job in jobs.Where(j=>j.Selected&&!(skipFinished.Checked&&j.State==JobState.Done)))try{WorkflowPreflightFailure(OutputFiles.Beside(job.InputPath),job.Cues,error,job);}catch{}status.Text="Không chạy được hàng đợi: "+error.Message;}

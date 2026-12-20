@@ -28,6 +28,14 @@ public partial class MainForm {
  }
  readonly CheckBox gpuPersistent413=new CheckBox{Text="Giữ model Kokoro trên CUDA (thử nghiệm)",Name="gpuPersistent413",AutoSize=true,MaximumSize=new Size(325,0)};
  readonly CheckBox freshSrt413=new CheckBox{Text="Tạo SRT Kokoro mới · không dùng cache WAV",Name="freshSrt413",AutoSize=true,MaximumSize=new Size(325,0)};
+ readonly CheckBox freshQueue414=new CheckBox{Text="Tạo mới · không cache WAV",Name="freshQueue414",AutoSize=true,MaximumSize=new Size(250,0),Margin=new Padding(0,6,0,4)};
+ readonly Label queueFreshHint414=new Label{Tag="muted",AutoSize=true,MaximumSize=new Size(246,0),Text="",Font=new Font("Segoe UI",9)};
+ readonly Label queueWarmHint414=new Label{Tag="muted",AutoSize=true,MaximumSize=new Size(246,0),Text="",Font=new Font("Segoe UI",9)};
+ void RefreshFresh414(){
+  if(freshSrt413.Checked!=freshQueue414.Checked)freshQueue414.Checked=freshSrt413.Checked;
+  freshSrt413.Enabled=freshQueue414.Enabled=!busy&&!Program.SafeMode;
+  if(beoBatchReady){skipFinished.Enabled=!busy&&!freshSrt413.Checked;queueFreshHint414.Text=freshSrt413.Checked?"Chạy lại tất cả file đã chọn, kể cả đã xong. Chỉ một giọng Kokoro, SRT khóa timeline. Cache cũ giữ nguyên.":"Dùng lại âm thanh hợp lệ; tùy chọn không cache chỉ có hiệu lực trong phiên này.";RefreshBeoSummary();}
+ }
  readonly Label adaptiveHint413=new Label{Name="adaptiveHint413",AutoSize=true,MaximumSize=new Size(325,0)};
  readonly CheckBox fastKokoro=new CheckBox{Text="Giữ Kokoro / Piper Pháp trong RAM",AutoSize=true,Name="keepKokoro",MaximumSize=new Size(330,0)};
  readonly System.Diagnostics.Stopwatch runTime=new System.Diagnostics.Stopwatch();
@@ -86,8 +94,8 @@ public partial class MainForm {
   a.Controls.Add(Btn("Đo CPU / GPU & chọn Auto",async(s,e)=>await Benchmark413()));
   a.Controls.Add(adaptiveHint413);
   a.Controls.Add(Btn("Xóa lựa chọn Auto đã đo",(s,e)=>{KokoroSession.AdaptiveCpuThreads=0;adaptiveHint413.Text="Auto: ưu tiên GPU như trước.";StopBackgroundWarm();warmObserved=warmAttempt="";SavePower();}));
-  a.Controls.Add(freshSrt413);
-  AddLabel(a,"Chỉ áp dụng Tạo voice: SRT khóa timeline, một giọng Kokoro. Không đọc/ghi cache WAV; không xóa dữ liệu đã lưu.",false);
+  a.Controls.Add(freshSrt413);extraControls.Add(freshSrt413);freshSrt413.CheckedChanged+=(s,e)=>RefreshFresh414();freshQueue414.CheckedChanged+=(s,e)=>{if(freshSrt413.Checked!=freshQueue414.Checked)freshSrt413.Checked=freshQueue414.Checked;};warmHint.TextChanged+=(s,e)=>queueWarmHint414.Text=warmHint.Text;
+  AddLabel(a,"Áp dụng Tạo voice và Hàng đợi: SRT khóa timeline, một giọng Kokoro. Hàng đợi chạy lại cả file đã xong nếu được chọn. Không đọc/ghi cache WAV hoặc checkpoint; không xóa dữ liệu cũ.",false);
   AddLabel(b,"XỬ LÝ TRÊN CPU",true);
   var xml=StateFiles.Read(Path.Combine(stateDir,"performance416.xml"));
   int choice=1;
@@ -132,7 +140,7 @@ public partial class MainForm {
   BuildAiTools(main);AddLabel(main,"CẬP NHẬT",true);AddLabel(main,"Chọn gói ZIP nguyên bản ở góc trên. Hãy lưu công việc trước khi cập nhật.",false);
   AddLabel(help,"KHÔI PHỤC",true);AddLabel(help,"Nếu ứng dụng không mở, chạy V15VoiceStudio.exe --safe-mode từ thư mục cài đặt. Phiên tạm không thay thế phiên đã lưu.",false);
   help.Controls.Add(Btn("Mở thư mục ứng dụng",(s,e)=>Process.Start("explorer.exe",KokoroEngine.Q(root))));
-  help.Controls.Add(Btn("Xem lỗi khởi động gần nhất",(s,e)=>{var path=Path.Combine(Path.GetTempPath(),"BEO_Startup_416.txt");if(File.Exists(path))Process.Start("notepad.exe",KokoroEngine.Q(path));else status.Text="Không có nhật ký lỗi khởi động 4.1.13.";}));
+  help.Controls.Add(Btn("Xem lỗi khởi động gần nhất",(s,e)=>{var path=Path.Combine(Path.GetTempPath(),"BEO_Startup_416.txt");if(File.Exists(path))Process.Start("notepad.exe",KokoroEngine.Q(path));else status.Text="Không có nhật ký lỗi khởi động 4.1.14.";}));
   pages.SelectedIndexChanged+=(s,e)=>{if(pages.SelectedIndex==2)ReadMemory();RefreshPower();};
  }
  // All warmups load models only: no script text, checkpoints, preview WAV or queue changes.
@@ -160,8 +168,11 @@ public partial class MainForm {
  }
  void WarmTick4112(){
   if(warmClosing||IsDisposed||busy||Program.SafeMode)return;
-  if(!autoWarm4112.Checked||profile==0||tabs.SelectedIndex!=0||!warmHasInput||cues.Count==0||voices.SelectedItem==null||TwoSpeakers){if(backgroundWarm!=null)StopBackgroundWarm();return;}
-  string signature=Key()+"|"+SelectedDevice()+"|"+CpuThreads()+"|"+sourcePath;
+  bool queue=tabs.SelectedTab==batchPage&&Key().StartsWith("K:",StringComparison.Ordinal)&&jobs.Any(j=>j.Selected&&j.State!=JobState.ImportFailed&&(freshSrt413.Checked||!skipFinished.Checked||j.State!=JobState.Done));
+  bool studio=tabs.SelectedIndex==0&&warmHasInput&&cues.Count>0;
+  if(!autoWarm4112.Checked||profile==0||(!studio&&!queue)||voices.SelectedItem==null||TwoSpeakers){if(backgroundWarm!=null)StopBackgroundWarm();return;}
+  // The queue signature does not depend on a specific file or its row selection.
+  string signature=Key()+"|"+SelectedDevice()+"|"+CpuThreads()+"|"+(queue?"QUEUE":sourcePath);
   if(warmObserved!=signature){
    StopBackgroundWarm();warmObserved=signature;warmAttempt="";warmDue=DateTime.UtcNow.AddMilliseconds(1000);
   }
@@ -171,7 +182,7 @@ public partial class MainForm {
   if(!WarmMemory())return;
   KokoroEngine engine=null;
   try{
-   engine=NewEngine();bool vv=Narration419.Vv(engine);
+   engine=EngineFor(catalog.Get(Key()),true);bool vv=Narration419.Vv(engine);
    if(vv){if(!VoicevoxHost.Installed){engine.Dispose();return;}}
    else{
     // GPU preload is opt-in, with CUDA/VRAM verification inside the child.

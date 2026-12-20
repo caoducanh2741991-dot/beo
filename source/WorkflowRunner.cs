@@ -9,7 +9,8 @@ public static class WorkflowRunner {
  static List<Cue> SourceWords(string source,List<Cue> draft,out string hash){
   hash="";if(String.IsNullOrEmpty(source))return VoiceRenderReport.Snapshot(draft);
   var load=BatchJob.Load(source);if(load.State==JobState.ImportFailed)throw new IOException("INPUT_ERROR: "+load.Error);if(StateFiles.Hash(source)!=load.SourceHash)throw new IOException("INPUT_ERROR: file nguồn thay đổi trong lúc đọc.");hash=load.SourceHash;
-  foreach(var c in load.Cues){var old=draft.FirstOrDefault(x=>x.Id==c.Id&&x.Start==c.Start&&x.End==c.End);if(old!=null){c.AnchorAfter=old.AnchorAfter;if(String.IsNullOrEmpty(c.Speaker))c.Speaker=old.Speaker;}}
+  var drafts=new Dictionary<Tuple<int,double,double>,Cue>();foreach(var oldCue in draft){var k=Tuple.Create(oldCue.Id,oldCue.Start,oldCue.End);if(!drafts.ContainsKey(k))drafts.Add(k,oldCue);}
+  foreach(var c in load.Cues){Cue old;if(drafts.TryGetValue(Tuple.Create(c.Id,c.Start,c.End),out old)){c.AnchorAfter=old.AnchorAfter;if(String.IsNullOrEmpty(c.Speaker))c.Speaker=old.Speaker;}}
   return load.Cues;
  }
  public static WorkflowResult Run(List<Cue> input,KokoroEngine engine,RenderOptions o,string output,int mode,
@@ -24,6 +25,7 @@ public static class WorkflowRunner {
    if(inputFailure!=null)throw inputFailure;
    string hash;words=SourceWords(source,input,out hash);o.WorkflowSourceHash=result.SourceHash=hash;o.WorkflowOriginal=VoiceRenderReport.Snapshot(words);if(words.Any(c=>c.Prose)){o.Prose=true;o.Locked=o.Anchored=false;}if(o.ReportContext!=null)o.ReportContext.SourceCues=VoiceRenderReport.Snapshot(words);
    if(engine.Cancelled)throw new OperationCanceledException();
+   if(engine.BypassAudioCache&&(!o.Locked||o.Anchored||o.Prose||o.TwoVoices||engine.Kind!=EngineKind.Kokoro))throw new IOException("INPUT_ERROR: tạo mới không cache cần SRT khóa timeline và một giọng Kokoro.");
    if(mode==2&&prepare!=null&&!o.Prose&&(o.Locked||o.Anchored)){
     prepared=true;using(o.Performance.Time("AI_PREPARE"))words=prepare(words,o,source,engine,(value,message)=>progress(Math.Max(0,Math.Min(48,value*48/100)),message));if(o.AiRepair!=null&&!o.AiRepair.Ready){
      RepairRecovery.Record(o,words,engine,output);string code=o.AiRepair.Rows.Any(r=>r.BaseStatus=="ENGINE_ERROR")?"ENGINE_ERROR":o.AiRepair.Rows.Any(r=>r.BaseStatus=="RENDER_FAILED")?"RENDER_FAILED":"NEEDS_REVIEW";

@@ -165,7 +165,13 @@ public static class KokoroSession {
  public static volatile int IdleSeconds=90;
  public static volatile string LastDevice="";
  public static volatile string Status="Chưa nạp";
- static readonly Timer idle=new Timer(x=>{lock(gate){if(worker!=null&&(DateTime.UtcNow-last).TotalSeconds>=IdleSeconds)Close();}},null,5000,5000);
+ static int gpuFileLeases;
+ sealed class GpuFileLease:IDisposable {
+  bool done;public GpuFileLease(){lock(gate)gpuFileLeases++;}
+  public void Dispose(){lock(gate){if(done)return;done=true;gpuFileLeases--;if(workerGpu)last=DateTime.UtcNow;}}
+ }
+ public static IDisposable KeepGpuDuringFile(KokoroEngine e){return e.Kind==EngineKind.Kokoro&&e.DeviceMode!="cpu"&&GpuEnabled&&!Program.SafeMode?new GpuFileLease():null;}
+ static readonly Timer idle=new Timer(x=>{lock(gate){if(worker!=null&&(!workerGpu||gpuFileLeases==0)&&(DateTime.UtcNow-last).TotalSeconds>=IdleSeconds)Close();}},null,5000,5000);
  static KokoroSession(){AppDomain.CurrentDomain.ProcessExit+=(s,e)=>{if(Monitor.TryEnter(gate))try{Close();}finally{Monitor.Exit(gate);}};}
  static void Close(){
   var p=worker;worker=null;key="";writer=null;reader=null;
@@ -244,6 +250,7 @@ public static class KokoroSession {
      if(perf!=null){perf.Count("KOKORO_MODEL_STARTS");if(gpu)perf.Count("KOKORO_CUDA_STARTS");}
     }
     if(prepare){last=DateTime.UtcNow;Status=device;return new Wave();}
+    if(gpu&&perf!=null)perf.FlagUnlessCounted("KOKORO_CUDA_WARM_REUSE","KOKORO_CUDA_STARTS");
     var r=reader;var w=writer;
     var task=Task.Run(()=>{var data=Encoding.UTF8.GetBytes(text);w.Write(sid);w.Write((float)Math.Round(speed,3,MidpointRounding.AwayFromZero));w.Write(data.Length);w.Write(data);w.Flush();if(pipeline){if(r.ReadInt32()!=Magic)throw new IOException("Invalid model handshake");if(perf!=null)perf.Record("KOKORO_MODEL_INIT",modelClock.Elapsed.TotalSeconds);}
      using(perf==null?null:perf.Time("KOKORO_PCM_INFERENCE_IO"))return ReadResult(r);});

@@ -289,7 +289,7 @@ public static class Renderer {
   output=Path.GetFullPath(output);string parent=Path.GetDirectoryName(output);
   if(!Directory.Exists(parent))throw new DirectoryNotFoundException("Không tìm thấy thư mục nguồn: "+parent);
   string temporary=Path.Combine(parent,".v15_"+Guid.NewGuid().ToString("N")+".tmp"),work=Path.Combine(Path.GetTempPath(),"V15_work_"+Guid.NewGuid().ToString("N"));
-  bool failed=false;double cursor=0,minimumCursor=0;var meter=o.Prose?new ReadingMeter(cues,o.BaseSpeed):null;Cue previousCue=null;CueCheckpointWriter cueWrites=null;const int rate=24000;string previousContext=engine.RenderContext;
+  string normalized=null;bool failed=false;double cursor=0,minimumCursor=0;var meter=o.Prose?new ReadingMeter(cues,o.BaseSpeed):null;Cue previousCue=null;CueCheckpointWriter cueWrites=null;const int rate=24000;string previousContext=engine.RenderContext;
   try {
    if(o.RunReport!=null)o.RunReport.Step("SETUP","Chuẩn bị thư mục và hơi thở");Directory.CreateDirectory(work);var track=new BreathTrack(o,engine.Root);
    if(o.RunReport!=null)o.RunReport.Step("ASSEMBLE","Mở WAV trung gian");using(var writer=new StreamingWave(temporary,rate)){
@@ -325,10 +325,10 @@ public static class Renderer {
    if(engine.Cancelled)throw new OperationCanceledException();
    if(meter!=null&&o.ReadingChanged!=null)o.ReadingChanged(meter.Snapshot("Đang ghép / cân âm lượng…"));
    if(o.RepairSnapshot!=null)o.RepairSnapshot(temporary);
-   if(o.NormalizeLoudness){if(o.RunReport!=null)o.RunReport.Step("NORMALIZE","Đo và cân âm lượng WAV");string normalized=Path.Combine(work,"normalized.wav");FinalAudio.Normalize(engine.Root,temporary,normalized,(long)Math.Round(cues.Last().End*rate),o.TargetLufs,()=>engine.Cancelled,m=>progress(97,m));File.Copy(normalized,temporary,true);}
+   if(o.NormalizeLoudness){if(o.RunReport!=null)o.RunReport.Step("NORMALIZE","Đo và cân âm lượng WAV");normalized=Path.Combine(parent,".v15_norm_"+Guid.NewGuid().ToString("N")+".wav");using(o.Performance==null?null:o.Performance.Time("WAV_NORMALIZE"))FinalAudio.Normalize(engine.Root,temporary,normalized,(long)Math.Round(cues.Last().End*rate),o.TargetLufs,()=>engine.Cancelled,m=>progress(97,m));}
    if(engine.Cancelled)throw new OperationCanceledException();
-   if(o.RunReport!=null)o.RunReport.Step("PUBLISH","Lưu WAV cuối cạnh nguồn");string final=OutputFiles.Publish(temporary,output);if(meter!=null&&o.ReadingChanged!=null)o.ReadingChanged(meter.Snapshot("WAV đã xuất",true));progress(100,"Hoàn tất: "+Path.GetFileName(final));return final;
-  }finally{if(cueWrites!=null)cueWrites.Dispose();engine.RenderContext=previousContext;try{if(File.Exists(temporary))File.Delete(temporary);}catch{}try{if(Directory.Exists(work))Directory.Delete(work,true);}catch{}foreach(var c in cues)c.AudioPath=null;}
+   if(o.RunReport!=null)o.RunReport.Step("PUBLISH","Lưu WAV cuối cạnh nguồn");string final;using(o.Performance==null?null:o.Performance.Time("WAV_STAGE_MOVE"))final=OutputFiles.Publish(normalized??temporary,output);if(meter!=null&&o.ReadingChanged!=null)o.ReadingChanged(meter.Snapshot("WAV đã xuất",true));progress(100,"Hoàn tất: "+Path.GetFileName(final));return final;
+  }finally{if(cueWrites!=null)cueWrites.Dispose();engine.RenderContext=previousContext;try{if(File.Exists(temporary))File.Delete(temporary);if(normalized!=null&&File.Exists(normalized))File.Delete(normalized);}catch{}try{if(Directory.Exists(work))Directory.Delete(work,true);}catch{}foreach(var c in cues)c.AudioPath=null;}
  }
 }
 }

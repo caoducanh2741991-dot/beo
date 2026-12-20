@@ -9,7 +9,7 @@ namespace V15Voice {
 public enum JobState { Queued, ImportFailed, Running, Done, Failed, Cancelled, NeedsReview, TranslationIncomplete }
 public sealed class BatchJob {
  public bool Selected=true;public readonly RenderProgress Progress;public BatchJob():this(null){}public BatchJob(RenderProgress progress){Progress=progress??new RenderProgress();}
- public string RunSettingsKey="";public int WorkflowMode;public string ShortReportPath="";public AiRepairSession RepairSession;public string AiReport="",AiSnapshot="";public int RepairMode=-1;public double TargetSeconds;public string ReportPath="";public string TimelineReport="",Warning="";public double AudioDuration;public bool DurationFinal;public string SourceHash="";
+ public string AudioOrigins="";public string RunSettingsKey="";public int WorkflowMode;public string ShortReportPath="";public AiRepairSession RepairSession;public string AiReport="",AiSnapshot="";public int RepairMode=-1;public double TargetSeconds;public string ReportPath="";public string TimelineReport="",Warning="";public double AudioDuration;public bool DurationFinal;public string SourceHash="";
  public string FailureCode="",StackTrace="";public string InputPath,Error="",OutputPath="";public bool Timed;
  public List<Cue> CheckpointCues;public List<Cue> Cues=new List<Cue>();public JobState State=JobState.Queued;
  List<Cue> workSource;int workCount,workWords;JobState workState;
@@ -37,7 +37,7 @@ public static class BatchRunner {
    if(skipDone&&j.State==JobState.Done){if(File.Exists(j.OutputPath))last=j.OutputPath;continue;}
    if(cancelled())break;
    if(j.State==JobState.ImportFailed){finished++;progress(total==0?0:finished*100/total,j.Name+": lỗi nhập file");continue;}
-   j.CheckpointCues=j.Cues.Select(c=>new Cue{Id=c.Id,Start=c.Start,End=c.End,Text=c.Text,Speaker=c.Speaker,Prose=c.Prose,ParagraphEnd=c.ParagraphEnd,AnchorAfter=c.AnchorAfter,VoiceLock=c.VoiceLock}).ToList();j.State=JobState.Running;j.Progress.Begin();j.FailureCode=j.StackTrace="";j.Warning=j.TimelineReport=j.Error="";j.OutputPath="";progress(total==0?0:finished*100/total,j.Name+": bắt đầu");
+   j.CheckpointCues=j.Cues.Select(c=>new Cue{Id=c.Id,Start=c.Start,End=c.End,Text=c.Text,Speaker=c.Speaker,Prose=c.Prose,ParagraphEnd=c.ParagraphEnd,AnchorAfter=c.AnchorAfter,VoiceLock=c.VoiceLock}).ToList();j.State=JobState.Running;j.AudioOrigins="";j.Progress.Begin();j.FailureCode=j.StackTrace="";j.Warning=j.TimelineReport=j.Error="";j.OutputPath="";progress(total==0?0:finished*100/total,j.Name+": bắt đầu");
    try {
     j.OutputPath=render(j,OutputFiles.Beside(j.InputPath),(p,message)=>{j.Progress.Update(p,message);progress(total==0?0:(finished*100+Math.Min(100,Math.Max(0,p)))/total,j.Name+" • "+message);});
     if(j.State==JobState.NeedsReview||j.State==JobState.Failed){j.CheckpointCues=null;if(pauseForReview)break;}else{if(String.IsNullOrEmpty(j.OutputPath)||!File.Exists(j.OutputPath))throw new IOException("RENDER_FAILED: renderer chưa trả file WAV hợp lệ.");j.State=j.State==JobState.TranslationIncomplete?JobState.TranslationIncomplete:JobState.Done;j.CheckpointCues=null;last=j.OutputPath;}

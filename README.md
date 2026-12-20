@@ -20,3 +20,7 @@ Gói chỉ thay ứng dụng, trình cập nhật và mã nguồn liên quan. Gi
 - Chạy `source\BUILD_APP_415.cmd` bằng .NET Framework x64 để tạo riêng `build\V15VoiceStudio.exe`.
 - [Kiểm thử Windows 4.1.5](https://github.com/caoducanh2741991-dot/beo/actions/workflows/windows415.yml). Chỉ chạy bộ thử trên máy GitHub tạm thời. Dữ liệu trong qa415/tests chỉ dành cho kiểm thử.
 - So sánh tốc độ đọc lại PCM của cùng bốn đoạn đã lưu trên 4.1.4 và 4.1.5. Kết quả không đại diện cho tốc độ tạo giọng lần đầu.
+
+
+## Lite 4.1.14 — Kokoro queue
+The update preserves 4.1.13's pinned Kokoro CPU/CUDA, Piper and VOICEVOX runtime/model payloads. Fresh SRT rendering is now shared by Studio and Queue, bypasses natural WAV and fitted-cue checkpoints, and explicitly reruns selected completed items without overwriting previous outputs. Queue Kokoro preloading and scoped GPU file retention preserve the opt-in CUDA worker. Origin summaries and loudness phase timings are measured in every report. No claim of a new RTX hardware test is made by Windows CI.

@@ -12,6 +12,7 @@ public sealed class RenderPerformance {
  public void Record(string key,double value){Add(key,value);}
  void Add(string key,double value){lock(seconds){double v;seconds.TryGetValue(key,out v);seconds[key]=v+value;}}
  public void Count(string key){lock(seconds){int value;counts.TryGetValue(key,out value);counts[key]=value+1;}}
+ public void FlagUnlessCounted(string key,string excluded){lock(seconds){if(!counts.ContainsKey(key)&&!counts.ContainsKey(excluded))counts[key]=1;}}
  public string Describe(){lock(seconds){var b=new StringBuilder("THỜI GIAN XỬ LÝ THỰC CỦA LẦN NÀY (không phải tốc độ đọc)\r\n");b.Append("Đã đo đến lúc tạo báo cáo: ").Append(total.Elapsed.TotalSeconds.ToString("0.000",System.Globalization.CultureInfo.InvariantCulture)).AppendLine("s; chưa gồm ghi/công bố bộ file cuối. Các bước lồng nhau, không cộng để suy ra tổng.");foreach(var item in seconds)b.Append(item.Key).Append(": ").Append(item.Value.ToString("0.000",System.Globalization.CultureInfo.InvariantCulture)).AppendLine("s");foreach(var item in counts)b.Append(item.Key).Append(": ").Append(item.Value).AppendLine(" lượt");return b.ToString();}}
 }
 }
