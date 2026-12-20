@@ -35,6 +35,7 @@ static class Queue414{
     }else Console.WriteLine("SKIP preloading due to runner free RAM");
     int startsBefore=KokoroSession.Starts,req=KokoroSession.Requests;
     await (Task)Call(f,"RunWorkflowBatch");
+    Console.WriteLine("QUEUE DEBUG status="+((Label)F(f,"status")).Text+" starts="+(KokoroSession.Starts-startsBefore)+" requests="+(KokoroSession.Requests-req)+" key="+Call(f,"Key"));foreach(var q in jobs)Console.WriteLine(q.Name+" "+q.Selected+" "+q.State+" "+q.Error+" "+q.StackTrace);
     Check(KokoroSession.Requests-req==4&&KokoroSession.Starts-startsBefore<=1,"normal queue shares one persistent CPU model across two files");
     var selected=jobs.Take(2).ToArray();foreach(var j in selected){Verify(j,"normal");Check(Report(j).Contains("LOUDNESS_MEASURE:")&&Report(j).Contains("LOUDNESS_APPLY:"),"instrumentation retains actual two-pass normalization");}
     var oldOutputs=selected.Select(j=>j.OutputPath).ToArray();var oldHashes=oldOutputs.Select(StateFiles.Hash).ToArray();
