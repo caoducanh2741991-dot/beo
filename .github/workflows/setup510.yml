@@ -1,0 +1,148 @@
+name: BEO 5.1 Full Offline installer
+on:
+  push:
+    branches: [setup-5.1-full]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: beo-full-510
+  cancel-in-progress: false
+jobs:
+  payload:
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [app, gpu, voicevox]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - if: matrix.group == 'app'
+        uses: actions/download-artifact@v4
+        with:
+          name: BEO-Windows-510
+          run-id: 50605184230
+          github-token: ${{ github.token }}
+          path: baseline510
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify and build offline payload
+        run: python full510/build.py ${{ matrix.group }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: full510-${{ matrix.group }}
+          path: full-output/${{ matrix.group }}
+          compression-level: 0
+          if-no-files-found: error
+  windows:
+    needs: payload
+    runs-on: windows-2022
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: BEO-Windows-510
+          run-id: 50605184230
+          github-token: ${{ github.token }}
+          path: baseline510
+      - uses: actions/download-artifact@v4
+        with:
+          name: full510-app
+          path: incoming/app
+      - uses: actions/download-artifact@v4
+        with:
+          name: full510-gpu
+          path: incoming/gpu
+      - uses: actions/download-artifact@v4
+        with:
+          name: full510-voicevox
+          path: incoming/voicevox
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Clean install, corruption, UI, actual speech, CUDA isolation and ZIP update
+        run: python full510/verify.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full510-windows-evidence
+          path: full-evidence
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: full510-tested-setup
+          path: |
+            release510/BEO_Voice_Studio_Lite_5.1_Full_Setup.exe
+            release510/HUONG_DAN_FULL_5.1.txt
+            release510/FULL_INSTALL_VALIDATION.json
+            release510/SHA256SUMS.txt
+          if-no-files-found: error
+  speech:
+    needs: windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: full510-windows-evidence
+          path: full-evidence
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -q faster-whisper==1.2.1
+      - run: python full510/speech.py
+        env:
+          HF_HUB_DISABLE_XET: '1'
+  publish:
+    needs: [payload, windows, speech]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: full510-app
+          path: incoming/app
+      - uses: actions/download-artifact@v4
+        with:
+          name: full510-gpu
+          path: incoming/gpu
+      - uses: actions/download-artifact@v4
+        with:
+          name: full510-voicevox
+          path: incoming/voicevox
+      - uses: actions/download-artifact@v4
+        with:
+          name: full510-tested-setup
+          path: release510
+      - name: Verify unchanged tested files, then publish one new release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mv incoming/*/BEO_5.1_* release510/
+          cd release510
+          sha256sum -c SHA256SUMS.txt
+          tag=v5.1.0-full-offline
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite."
+            exit 1
+          fi
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "BÉO Voice Studio Lite 5.1 – Full Offline" --notes "Windows x64 fresh-install set. Download the EXE and every BEO_5.1_* part into one folder. See HUONG_DAN_FULL_5.1.txt. Actual Windows CPU speech, clean setup, all SHA-256, CUDA no-device isolation and the 5.1 ZIP updater passed. No physical NVIDIA GPU test. Optional separate clone/VieNeu/RVC/ASR models are not bundled."
+          gh release upload "$tag" ./* 
+          gh release edit "$tag" --draft=false --latest=false
