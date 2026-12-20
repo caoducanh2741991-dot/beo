@@ -267,6 +267,12 @@ before414={p:digest(p) for p in previous.rglob('*') if p.is_file() and p.relativ
 test('FreshUpdaterRunner',work,package,previous)
 assert all(digest(p)==h for p,h in before414.items())
 launch(previous,'5.0')
+# The verified real VOICEVOX installation is under the current LocalAppData
+# state directory. Test its automatic warm-up before the direct-4.1.13
+# scenario isolates (moves) that directory, not against a missing fixture.
+assert exe.is_file() and (exe.parent/'ready.sha256').is_file() and (exe.parent/'engine_internal').is_dir(), 'Installed VOICEVOX fixture missing before warm-up'
+compile_test('WarmUi4112',root,'/reference:'+str(root/app),qa/'WarmUi4112.cs')
+test('WarmUi4112',root)
 # The user's actual path: 4.1.13 directly to 5.0 via native Settings.
 isolate('direct413')
 with zipfile.ZipFile(work/portable) as z:
@@ -319,9 +325,6 @@ if(!$p.CloseMainWindow() -or !$p.WaitForExit(15000) -or $p.ExitCode -ne 0){throw
 """,cwd=root)
 assert snapshot and all(digest(p)==v for p,v in snapshot.items())
 print('PASS safe mode left original profile XML intact')
-# Run this before moving LocalAppData, because the real installed VOICEVOX is inside that directory.
-compile_test('WarmUi4112',root,'/reference:'+str(root/app),qa/'WarmUi4112.cs')
-test('WarmUi4112',root)
 isolate('PowerTests')
 compile_test('PowerTests',root,'/reference:'+str(root/app),qa/'PowerTests.cs')
 test('PowerTests',root)

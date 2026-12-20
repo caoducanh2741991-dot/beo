@@ -28,6 +28,7 @@ class WarmUi4112{
      auto.Checked=false;KokoroSession.Reset();Call(f,"SelectVoice","K:4");await Task.Delay(1700);
      Check(KokoroSession.Starts==1,"disabling prevents preload");
      // Actual Japanese speaker, with managed engine installed in the full test.
+     Check(VoicevoxHost.Installed,"real VOICEVOX installation present in the current isolated profile");
      Call(f,"SelectVoice","VV:0");auto.Checked=true;
      await Wait(()=>hint.Text=="Đã nạp trước bộ đọc","UI preloads selected VOICEVOX style");
      using(var engine=(KokoroEngine)Call(f,"NewEngine")){Check(await Task.Run(()=>Narration419.Initialized(engine)),"exact VOICEVOX style initialized");}
@@ -41,3 +42,4 @@ class WarmUi4112{
   return code;
  }
 }
+
