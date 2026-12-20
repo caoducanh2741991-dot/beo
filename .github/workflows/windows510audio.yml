@@ -1,0 +1,25 @@
+name: BEO 5.1 pinned audio preflight
+on:
+  push:
+    branches: [qa-5.1-audio]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  loudness:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: BEO-Windows-500
+          run-id: 50597626485
+          github-token: ${{ github.token }}
+          path: baseline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python qa416/loudness_preflight.py
