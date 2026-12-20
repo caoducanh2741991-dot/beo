@@ -50,7 +50,7 @@ namespace V15Voice {public partial class MainForm {
    bool fresh=freshSrt413.Checked;
    if(fresh){
     if(!o.Locked||o.Anchored||o.Prose||TwoSpeakers||WorkflowChoice!=1){status.Text="Đo không cache chỉ dành cho SRT khóa timeline, một giọng.";return;}
-    if(!Key().StartsWith("K:",StringComparison.Ordinal)){status.Text="Đo SRT không cache 4.1.14 chỉ dành cho Kokoro.";return;}
+    if(!Key().StartsWith("K:",StringComparison.Ordinal)){status.Text="Đo SRT không cache 5.0 chỉ dành cho Kokoro.";return;}
     o.ReuseLockedAudio=false;
    }
    active=fresh?NewFreshEngine414():RunEngine(cues);var owner=active;
@@ -59,8 +59,8 @@ namespace V15Voice {public partial class MainForm {
    FlushRenderUi();beoStudioProgress.Finish(result.Status=="FINAL_VERIFIED");cues=result.Cues;lastVoiceReport=result.Bundle.Primary;lastOutput=result.Bundle.Wave;pendingAi=o.AiRepair;pendingAiSnapshot=AiRepairSession.SnapshotHash(cues);
    if(editingJob!=null)SetWorkflowJob(editingJob,result,o);openOutput.Enabled=File.Exists(result.Bundle.Primary);
    if(result.Rendered)waveform=new FileInfo(lastOutput).Length<=32*1024*1024?Wave.Read(lastOutput):null;
-   else waveform=null;RefreshWavePanel();status.Text=(result.Rendered&&waveform!=null?String.Format("Đã tạo {0:0.0}s trong {1:0.0}s  ·  {2:0.00}×  ·  ",waveform.Duration,runTime.Elapsed.TotalSeconds,waveform.Duration/Math.Max(.001,runTime.Elapsed.TotalSeconds)):result.Status+" · ")+result.Bundle.Reports.Length+" báo cáo · "+Path.GetFileName(result.Bundle.Primary);
-  }catch(Exception error){try{if(requested.Length>0){var r=WorkflowPreflightFailure(requested,cues,error,editingJob);status.Text=r.Status+" · báo cáo: "+r.Bundle.Primary;}else status.Text=error.Message;}catch(Exception writeError){status.Text="Không xuất được báo cáo: "+writeError.Message+" · lỗi tác vụ: "+error.Message;}}
+   else waveform=null;RefreshWavePanel();status.Text=(result.Rendered&&waveform!=null?String.Format("Đã tạo {0:0.0}s trong {1:0.0}s  ·  {2:0.00}×  ·  ",waveform.Duration,runTime.Elapsed.TotalSeconds,waveform.Duration/Math.Max(.001,runTime.Elapsed.TotalSeconds)):(result.Status=="FINAL_VERIFIED"?"Hoàn tất":"Cần xem báo cáo")+" · ")+result.Bundle.Reports.Length+" báo cáo";
+  }catch(Exception error){try{if(requested.Length>0){var r=WorkflowPreflightFailure(requested,cues,error,editingJob);status.Text="Lỗi · Xem báo cáo";}else{lastUiError50=error.ToString();status.Text="Lỗi · Xem báo cáo";}}catch(Exception writeError){lastUiError50=error.ToString()+"\r\n"+writeError.ToString();status.Text="Lỗi · Xem báo cáo";}}
   finally{fastUi.Clear();if(active!=null)active.Dispose();active=null;SetBusy(false);CaptureTargetResult(o);Populate();RefreshJobs();SaveSession();}
  }
  async Task RunWorkflowBatch(){
@@ -88,7 +88,7 @@ namespace V15Voice {public partial class MainForm {
     WorkflowResult result;using(KokoroSession.KeepGpuDuringFile(owner))result=WorkflowRunner.Run(job.Cues,owner,o,path,o.WorkflowMode,prepare,notify);SetWorkflowJob(job,result,o);if(job.State==JobState.Done)job.RunSettingsKey=BatchValidity.Key(batchKey,job);if(result.Status=="CANCELLED"){job.CheckpointCues=VoiceRenderReport.Snapshot(result.Cues);throw new OperationCanceledException();}return result.Bundle.Wave;
    },(n,m)=>{PublishRenderUi(n,m);},false));
    FlushRenderUi();openOutput.Enabled=!String.IsNullOrEmpty(lastOutput)||jobs.Any(j=>File.Exists(j.ReportPath));status.Text=(owner.Cancelled?"Đã dừng":"Đã kết thúc tự động")+" · "+jobs.Count(j=>j.State==JobState.Done)+" đạt · "+jobs.Count(j=>j.State==JobState.NeedsReview||j.State==JobState.TranslationIncomplete)+" cần kiểm tra · "+jobs.Count(j=>j.State==JobState.Failed||j.State==JobState.ImportFailed)+" lỗi.";
-  }catch(Exception error){foreach(var job in jobs.Where(j=>j.Selected&&!(skipFinished.Checked&&j.State==JobState.Done)))try{WorkflowPreflightFailure(OutputFiles.Beside(job.InputPath),job.Cues,error,job);}catch{}status.Text="Không chạy được hàng đợi: "+error.Message;}
-  finally{pauseQueue=false;pauseButton.Enabled=false;pauseButton.Text="Tạm dừng sau file";fastUi.Clear();if(active!=null)active.Dispose();active=null;SetBusy(false);if(editingJob!=null)cues=editingJob.Cues;Populate();RefreshJobs();SaveSession();}
+  }catch(Exception error){foreach(var job in jobs.Where(j=>j.Selected&&!(skipFinished.Checked&&j.State==JobState.Done)))try{WorkflowPreflightFailure(OutputFiles.Beside(job.InputPath),job.Cues,error,job);}catch{}lastUiError50=error.ToString();status.Text="Lỗi hàng đợi · Xem báo cáo";}
+  finally{pauseQueue=false;pauseButton.Enabled=false;pauseButton.Text="Tạm dừng";fastUi.Clear();if(active!=null)active.Dispose();active=null;SetBusy(false);if(editingJob!=null)cues=editingJob.Cues;Populate();RefreshJobs();SaveSession();}
  }
 }}

@@ -66,8 +66,8 @@ public static class UpgradeUI {
      if(!f.Visible)result=0;
     }else{
      var cues=(List<Cue>)Field(f,"cues");
-     if(!f.Text.Contains("4.1.14")||cues.Count!=1||cues[0].Text!=Sentence)throw new Exception("Restored text mismatch");
-     Console.WriteLine("PASS Original 4.1.13 TXT restored by 4.1.14");
+     if(!f.Text.Contains("5.0")||cues.Count!=1||cues[0].Text!=Sentence)throw new Exception("Restored text mismatch");
+     Console.WriteLine("PASS Original 4.1.13 TXT restored by 5.0");
      var pages=(TabControl)Field(f,"tabs");
      Console.WriteLine("Restored tab "+pages.SelectedIndex);
      pages.SelectedIndex=0;Application.DoEvents();
@@ -75,7 +75,7 @@ public static class UpgradeUI {
      var label=(Label)Field(f,"voiceInfo");
      foreach(var size in new[]{new Size(1440,960),new Size(1100,740)}){
       f.Size=size;
-      for(int i=0;i<3;i++){
+      for(int i=0;i<4;i++){
        font.SelectedIndex=i;Application.DoEvents();
        Console.WriteLine("SUMMARY visible="+label.Visible+" bounds="+label.Bounds+" panel="+label.Parent.Bounds+" card="+label.Parent.Parent.Bounds+" line="+label.Font.Height);
        if(!label.Visible||label.ClientSize.Height<label.Font.Height||((Panel)label.Parent).VerticalScroll.Visible)throw new Exception("Voice summary clipped");
@@ -85,7 +85,7 @@ public static class UpgradeUI {
      string proof=Environment.GetEnvironmentVariable("BEO_SHOTS");
      if(!String.IsNullOrEmpty(proof)){
       font.SelectedIndex=0;
-      foreach(int tab in new[]{0,1,2,3}){
+      foreach(int tab in new[]{0,1,2}){
        pages.SelectedIndex=tab;Application.DoEvents();
        using(var bmp=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(bmp,new Rectangle(0,0,f.Width,f.Height));bmp.Save(Path.Combine(proof,"Page"+tab+".png"));}
       }
@@ -101,7 +101,7 @@ public static class UpgradeUI {
      f.GetType().GetMethod("RefreshWavePanel",flags).Invoke(f,null);Application.DoEvents();
      if(!wave.Visible||wave.Height<20)throw new Exception("Wave not visible");
      Console.WriteLine("PASS collapsible waveform");
-     pages.SelectedIndex=2;Application.DoEvents();
+     pages.SelectedIndex=1;Application.DoEvents();
      var mixer=Walk(pages.SelectedTab).OfType<Button>().Single(btn=>btn.Text=="Pha giọng US");
      if(!mixer.Visible||!mixer.Enabled)throw new Exception("Mixer button hidden");
      var timer=new System.Windows.Forms.Timer{Interval=250};

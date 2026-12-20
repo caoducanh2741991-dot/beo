@@ -7,7 +7,7 @@ public class PowerTests{
   Application.EnableVisualStyles();var f=new MainForm();int code=1;
   f.Shown+=async(sender,args)=>{
    try{
-    var tabs=(TabControl)Field(f,"tabs");tabs.SelectedIndex=3;Application.DoEvents();
+    var tabs=(TabControl)Field(f,"tabs");tabs.SelectedIndex=2;Application.DoEvents();
     var speed=(ComboBox)Field(f,"cpuChoice");
     var fast=(CheckBox)Field(f,"fastKokoro");
     Check(fast.Enabled&&fast.Checked&&speed.Visible,"New profiles enable CPU reuse by default");
@@ -19,7 +19,7 @@ public class PowerTests{
     Check(speed.SelectedIndex==3&&speed.Items.Count==4,"Automated CPU test applied measured settings");
     Check(File.Exists(Path.Combine((string)Field(f,"stateDir"),"performance416.xml")),"Profile persisted");
     var b=(Button)Field(f,"pauseButton");
-    tabs.SelectedIndex=1;b.Enabled=true;b.PerformClick();Check((bool)Field(f,"pauseQueue"),"Pause queued at file boundary");
+    tabs.SelectedIndex=0;b.Enabled=true;b.PerformClick();Check((bool)Field(f,"pauseQueue"),"Pause queued at file boundary");
     b.PerformClick();Check(!(bool)Field(f,"pauseQueue"),"Resume queue");
     code=0;
    }catch(Exception error){Console.WriteLine(error);}finally{f.Close();}
@@ -27,3 +27,4 @@ public class PowerTests{
   Application.Run(f);Environment.Exit(code);
  }
 }
+

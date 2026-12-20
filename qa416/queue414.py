@@ -8,7 +8,7 @@ src=base/'source'
 qa=base/'qa416'
 work=Path(tempfile.mkdtemp(prefix='BEO 414 queue '))
 csc=Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-refs=re.findall(r'/reference:\S+', (src/'BUILD_APP_4114.cmd').read_text())
+refs=re.findall(r'/reference:\S+', (src/'BUILD_APP_500.cmd').read_text())
 def run(*args,cwd=work):
     sp.run(list(map(str,args)),cwd=cwd,check=True,timeout=420)
 def sha(path):
@@ -26,7 +26,7 @@ with zipfile.ZipFile(update) as z:
         p=root/f.get('path');p.parent.mkdir(parents=True,exist_ok=True)
         p.write_bytes(z.read('payload/'+f.get('path')))
         assert sha(p)==f.get('sha256')
-run('cmd','/c','BUILD_APP_4114.cmd',cwd=src)
+run('cmd','/c','BUILD_APP_500.cmd',cwd=src)
 shutil.copyfile(base/'build/V15VoiceStudio.exe',root/'V15VoiceStudio.exe')
 run(csc,'/nologo','/codepage:65001','/platform:x64','/main:Queue414','/out:'+str(root/'Queue414.exe'),*refs,'/reference:'+str(root/'V15VoiceStudio.exe'),qa/'Queue414.cs',cwd=src)
 run(root/'Queue414.exe',cwd=root)

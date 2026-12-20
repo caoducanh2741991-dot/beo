@@ -168,8 +168,8 @@ public partial class MainForm {
  }
  void WarmTick4112(){
   if(warmClosing||IsDisposed||busy||Program.SafeMode)return;
-  bool queue=tabs.SelectedTab==batchPage&&Key().StartsWith("K:",StringComparison.Ordinal)&&jobs.Any(j=>j.Selected&&j.State!=JobState.ImportFailed&&(freshSrt413.Checked||!skipFinished.Checked||j.State!=JobState.Done));
-  bool studio=tabs.SelectedIndex==0&&warmHasInput&&cues.Count>0;
+  bool queue=tabs.SelectedTab==batchPage&&queueView50&&Key().StartsWith("K:",StringComparison.Ordinal)&&jobs.Any(j=>j.Selected&&j.State!=JobState.ImportFailed&&(freshSrt413.Checked||!skipFinished.Checked||j.State!=JobState.Done));
+  bool studio=tabs.SelectedIndex==0&&!queueView50&&warmHasInput&&cues.Count>0;
   if(!autoWarm4112.Checked||profile==0||(!studio&&!queue)||voices.SelectedItem==null||TwoSpeakers){if(backgroundWarm!=null)StopBackgroundWarm();return;}
   // The queue signature does not depend on a specific file or its row selection.
   string signature=Key()+"|"+SelectedDevice()+"|"+CpuThreads()+"|"+(queue?"QUEUE":sourcePath);

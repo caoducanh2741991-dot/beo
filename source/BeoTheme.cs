@@ -10,9 +10,9 @@ public sealed class BeoPalette {
  static Color C(string s){return ColorTranslator.FromHtml("#"+s);}static BeoPalette New(bool d,params string[] c){return new BeoPalette{Dark=d,Background=C(c[0]),Surface=C(c[1]),Alt=C(c[2]),Text=C(c[3]),Muted=C(c[4]),Line=C(c[5]),Accent=C(c[6]),OnAccent=C(c[7]),Soft=C(c[8]),Error=C(d?"512B35":"FBE9EC"),Warning=C(d?"493E25":"FFF3D6"),Success=C(d?"23463B":"E5F4EB")};}
 }
 public sealed class BeoAppearance {
- public string Theme="system";public int Scale=100,Page=1;
- public static BeoAppearance Load(string file){var x=StateFiles.Read(file);var a=new BeoAppearance();if(x!=null){string theme=StateFiles.S(x,"theme","system");if(new[]{"system","light","dark","warm","ocean"}.Contains(theme))a.Theme=theme;int scale=StateFiles.I(x,"scale",100);if(new[]{100,110,125}.Contains(scale))a.Scale=scale;int page=StateFiles.I(x,"page",1);a.Page=page==7?1:Math.Max(0,Math.Min(6,page));}return a;}
- public void Save(string file){StateFiles.Write(file,new XElement("appearance",new XAttribute("schema",1),new XAttribute("theme",Theme),new XAttribute("scale",Scale),new XAttribute("page",Page)));}
+ public string Theme="system";public int Scale=100,Page=0;
+ public static BeoAppearance Load(string file){var x=StateFiles.Read(file);var a=new BeoAppearance();if(x!=null){string theme=StateFiles.S(x,"theme","system");if(new[]{"system","light","dark","warm","ocean"}.Contains(theme))a.Theme=theme;int scale=StateFiles.I(x,"scale",100);if(new[]{100,110,125,150}.Contains(scale))a.Scale=scale;int page=StateFiles.I(x,"page",0);if(StateFiles.I(x,"schema",1)<2)page=Math.Max(0,page-1);a.Page=Math.Max(0,Math.Min(5,page));}return a;}
+ public void Save(string file){StateFiles.Write(file,new XElement("appearance",new XAttribute("schema",2),new XAttribute("theme",Theme),new XAttribute("scale",Scale),new XAttribute("page",Page)));}
 }
 public class BeoButton:Button {
  public bool Primary,Selected,Navigation;public BeoPalette Palette;bool hover;
