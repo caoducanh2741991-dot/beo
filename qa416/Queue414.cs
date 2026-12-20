@@ -34,7 +34,7 @@ static class Queue414{
      auto.Checked=false;
     }else Console.WriteLine("SKIP preloading due to runner free RAM");
     int startsBefore=KokoroSession.Starts,req=KokoroSession.Requests;
-    await (Task)Call(f,"RunWorkflowBatch");
+    Check(((Button)F(f,"runBatch")).Enabled,"unified Tạo voice action is enabled for selected SRTs");await (Task)Call(f,"RunUnified50");
     Console.WriteLine("QUEUE DEBUG status="+((Label)F(f,"status")).Text+" starts="+(KokoroSession.Starts-startsBefore)+" requests="+(KokoroSession.Requests-req)+" key="+Call(f,"Key"));foreach(var q in jobs)Console.WriteLine(q.Name+" "+q.Selected+" "+q.State+" "+q.Error+" "+q.StackTrace);
     Check(KokoroSession.Requests-req==4&&KokoroSession.Starts-startsBefore<=1,"normal queue shares one persistent CPU model across two files");
     var selected=jobs.Take(2).ToArray();foreach(var j in selected){Verify(j,"normal");Check(Report(j).Contains("LOUDNESS_MEASURE:")&&Report(j).Contains("LOUDNESS_APPLY:"),"instrumentation retains actual two-pass normalization");Check(Report(j).Contains("BREATH_AUTO_NO_SAMPLES:")&&Report(j).Contains("Auto hơi thở không tìm thấy mẫu WAV"),"missing optional breath pack explicitly reported without aborting");}

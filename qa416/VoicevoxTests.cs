@@ -35,7 +35,7 @@ class VoicevoxTests {
     f.Shown+=async(s,e)=>{
      try{
       var tabs=(TabControl)typeof(MainForm).GetField("tabs",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(f);
-      tabs.SelectedIndex=3;var prefs=(TabControl)f.Controls.Find("preferences416",true).Single();prefs.SelectedIndex=1;
+      tabs.SelectedIndex=2;var prefs=(TabControl)f.Controls.Find("preferences416",true).Single();prefs.SelectedIndex=1;
       await Task.Delay(300);
       var install=(Button)f.Controls.Find("installVoicevox",true).Single();
       Check(install.Enabled&&install.Visible,"install button visible");
@@ -55,3 +55,4 @@ class VoicevoxTests {
   }catch(Exception ex){Console.WriteLine(ex);return 1;}
  }
 }
+

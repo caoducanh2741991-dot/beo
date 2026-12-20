@@ -28,7 +28,7 @@ namespace V15Voice {public partial class MainForm {
    if(!queueView50)RememberDraft50();queueView50=true;
    if(jobGrid.CurrentRow==null&&jobGrid.Rows.Count>0)jobGrid.CurrentCell=jobGrid.Rows[0].Cells[1];
    if(jobGrid.CurrentRow!=null&&jobGrid.CurrentRow.Index<jobs.Count){var j=jobs[jobGrid.CurrentRow.Index];if(!Object.ReferenceEquals(editingJob,j)){waveform=null;RefreshWavePanel();EditQueued();}}
-   RefreshBeoSummary();RefreshDetail50();
+   RefreshBeoSummary();RefreshDetail50();RefreshVoiceAdvice(true);
   }finally{switching50=false;}
  }
  void SyncQueueSelection50(){
@@ -112,7 +112,7 @@ namespace V15Voice {public partial class MainForm {
   old.Controls.Remove(hidden);hidden.Visible=false;batchPage.Controls.Add(hidden);hidden.SendToBack();tabs.TabPages.Remove(old);old.Dispose();batchPage.Text="Tạo voice";
   jobGrid.AutoSizeRowsMode=DataGridViewAutoSizeRowsMode.None;jobGrid.DefaultCellStyle.WrapMode=DataGridViewTriState.False;jobGrid.AllowUserToResizeRows=false;jobGrid.Columns["duration50"].DisplayIndex=2;jobGrid.Columns["eta"].DisplayIndex=4;
   jobGrid.CellClick+=(s,e)=>{if(busy||e.RowIndex<0||e.ColumnIndex<0)return;ActivateQueue50();if(jobGrid.Columns[e.ColumnIndex].Name=="Kết quả / lỗi"){var j=jobs[e.RowIndex];if(j.State==JobState.Done)OpenUnifiedResult50();else ShowReport50(j);}};
-  jobGrid.SelectionChanged+=(s,e)=>{if(unifiedReady50&&!refreshingJobs&&!switching50&&queueView50&&!busy)SyncQueueSelection50();};
+  jobGrid.CurrentCellChanged+=(s,e)=>{if(unifiedReady50&&!refreshingJobs&&!switching50&&queueView50&&!busy)SyncQueueSelection50();};
   jobGrid.KeyDown+=(s,e)=>{if(busy||jobGrid.CurrentRow==null)return;if(e.KeyCode==Keys.Enter){ActivateQueue50();e.Handled=true;e.SuppressKeyPress=true;}};
   // Explicit reorder, independent of drop-to-import.
   var reorder=new ContextMenuStrip();reorder.Items.Add("Đưa file lên",null,(s,e)=>MoveQueue50(-1));reorder.Items.Add("Đưa file xuống",null,(s,e)=>MoveQueue50(1));reorder.Items.Add("Chỉ chọn file lỗi",null,(s,e)=>{if(busy)return;ActivateQueue50();foreach(var j in jobs)j.Selected=j.State==JobState.Failed||j.State==JobState.ImportFailed;RefreshBeoRows();SaveSession();});jobGrid.ContextMenuStrip=reorder;
