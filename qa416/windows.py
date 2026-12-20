@@ -49,11 +49,11 @@ def test(name,root,*args):
     run(root/(name+'.exe'),*args,cwd=root,timeout=420)
 
 assert sys.platform=='win32'
-cmd=(src/'BUILD_APP_500.cmd').read_text()
+cmd=(src/'BUILD_APP_510.cmd').read_text()
 refs=re.findall(r'/reference:\S+',cmd)
 files=re.findall(r'\b\w+\.cs\b',cmd)
 assert len(set(files))==len(files)==71
-run('cmd','/c','BUILD_APP_500.cmd',cwd=src)
+run('cmd','/c','BUILD_APP_510.cmd',cwd=src)
 build=base/'build'
 run(csc,'/nologo','/codepage:65001','/platform:x64','/target:winexe','/out:'+str(build/updater),
     '/resource:assets/V15VoiceStudio.ico,V15VoiceStudio.Icon',*refs,'Updater.cs',cwd=src)
@@ -99,16 +99,18 @@ with zipfile.ZipFile(work/portable) as z:
     z.extractall(work/'Kokoro')
 root=next((work/'Kokoro').rglob(app)).parent
 launch(root,'4.1.2')
-# Reuse every pinned model and runtime byte of the exact released 4.1.14 ZIP.
+# Reuse every pinned model and runtime byte of the exact released 5.0 ZIP.
 old413=base/'baseline413/BEO_Voice_Studio_Lite_4.1.13_Update.zip'
 assert digest(old413)=='2e5f59b08584ed52ea614cc8c12975ad39f6a2a02dde31e617fff50fbb0947ba'
-baseline=base/'baseline/BEO_Voice_Studio_Lite_4.1.14_Update.zip'
-assert digest(baseline)=='61af7abc2454997db09e3d88d98830f4834ce12f1e81cf186aa52d79ba7c31b3'
+old414=base/'baseline414/BEO_Voice_Studio_Lite_4.1.14_Update.zip'
+assert digest(old414)=='61af7abc2454997db09e3d88d98830f4834ce12f1e81cf186aa52d79ba7c31b3'
+baseline=base/'baseline/BEO_Voice_Studio_Lite_5.0_Update.zip'
+assert digest(baseline)=='7a7ec554647e16dde472e4526e0810b5551ed304458e01cfcb205611d1dab6b3'
 payload={}
 with zipfile.ZipFile(baseline) as z:
     assert z.testzip() is None
     old=ET.fromstring(z.read('manifest.xml'))
-    assert old.get('version')=='4.1.14'
+    assert old.get('version')=='5.0.0'
     for f in old:
         n=f.get('path')
         p=work/'baseline-payload'/n
@@ -116,12 +118,12 @@ with zipfile.ZipFile(baseline) as z:
         p.write_bytes(z.read('payload/'+n))
         assert digest(p)==f.get('sha256') and p.stat().st_size==int(f.get('size'))
         payload[n]=p
-assert len(payload)==114
-payload.update({app:build/app,updater:build/updater,**{'source/'+n:src/n for n in files+['Updater.cs','BUILD_APP_500.cmd','assets/V15VoiceStudio.ico']}})
-payload['HUONG_DAN_5.0.txt']=base/'HUONG_DAN_5.0.txt'
+assert len(payload)==118
+payload.update({app:build/app,updater:build/updater,**{'source/'+n:src/n for n in files+['Updater.cs','BUILD_APP_510.cmd','assets/V15VoiceStudio.ico']}})
+payload['HUONG_DAN_5.1.txt']=base/'HUONG_DAN_5.1.txt'
 assert digest(payload['source/kokoro413gpu/sherpa-onnx-c-api.dll'])=='5332afa35b8dc7cb432df015a3664c82b12a056d69b68dc9db6e2d84426a4f73'
-manifest=ET.Element('update',product='V15VoiceStudio',version='5.0.0',kind='core',space=str(sum(p.stat().st_size for p in payload.values())*3))
-package=base/'BEO_Voice_Studio_Lite_5.0_Update.zip'
+manifest=ET.Element('update',product='V15VoiceStudio',version='5.1.0',kind='core',space=str(sum(p.stat().st_size for p in payload.values())*3))
+package=base/'BEO_Voice_Studio_Lite_5.1_Update.zip'
 with zipfile.ZipFile(package,'w',zipfile.ZIP_DEFLATED) as z:
     for n,p in payload.items():
         ET.SubElement(manifest,'file',path=n,size=str(p.stat().st_size),sha256=digest(p))
@@ -130,15 +132,15 @@ with zipfile.ZipFile(package,'w',zipfile.ZIP_DEFLATED) as z:
 with zipfile.ZipFile(package) as z:
     assert z.testzip() is None
     entries=ET.fromstring(z.read('manifest.xml'))
-    assert len(entries)==118 and len(set(f.get('path') for f in entries))==118
+    assert len(entries)==120 and len(set(f.get('path') for f in entries))==120
     assert all(hashlib.sha256(z.read('payload/'+f.get('path'))).hexdigest()==f.get('sha256') and len(z.read('payload/'+f.get('path')))==int(f.get('size')) for f in entries)
-    for prior in (baseline,old413):
+    for prior in (baseline,old414,old413):
         with zipfile.ZipFile(prior) as original:
             for f in ET.fromstring(original.read('manifest.xml')):
                 name=f.get('path')
                 if not name.endswith(('.cs','.cmd','.txt','.exe')) or name.startswith(('engine/','model/','source/kokoro','source/intl','source/mls','source/archive','source/tom')):
                     assert hashlib.sha256(z.read('payload/'+name)).hexdigest()==f.get('sha256'),name
-print('PASS 118 manifest entries; original runtime and model bytes')
+print('PASS 120 manifest entries; original runtime and model bytes')
 for d in ['cache','clone','runtime','queue']:
     p=root/d/'keep.txt'
     p.parent.mkdir(exist_ok=True)
@@ -150,8 +152,8 @@ test('FreshUpdaterRunner',work,package,root)
 assert all(digest(root/n)==digest(p) for n,p in payload.items())
 assert all(digest(p)==h for p,h in before.items())
 print('PASS preserved',len(before),'old files')
-launch(root,'5.0')
-launch(root,'5.0')
+launch(root,'5.1')
+launch(root,'5.1')
 os.environ["BEO_SHOTS"]=str(base/"evidence")
 compile_test("IntlTest",root,"/reference:"+str(root/app),qa/"IntlTest.cs")
 test("IntlTest",root)
@@ -193,7 +195,7 @@ finally: shutil.rmtree(gpu)
 run(root/app,'--smoke-ui',cwd=root,timeout=60)
 assert (Path(tempfile.gettempdir())/'v15-ui.png').stat().st_size>0
 smoke=work/'Fresh414.cs'
-smoke.write_text((src/'Fresh412Smoke.cs').read_text(encoding='utf-8-sig').replace('4.1.2.0','5.0.0.0').replace('4.1.2','5.0'),encoding='utf-8')
+smoke.write_text((src/'Fresh412Smoke.cs').read_text(encoding='utf-8-sig').replace('4.1.2.0','5.1.0.0').replace('4.1.2','5.1'),encoding='utf-8')
 compile_test('Fresh412Smoke',root,'/reference:'+str(root/app),smoke)
 test('Fresh412Smoke',root,work/'proof')
 try:
@@ -209,7 +211,7 @@ previous=next((work/'Previous').rglob(app)).parent
 def ui_driver(folder):
     compile_test('UpgradeUI',folder,'/reference:'+str(folder/app),qa/'UpgradeUI.cs')
 test('FreshUpdaterRunner',work,baseline,previous)
-launch(previous,'4.1.14')
+launch(previous,'5.0')
 # Tom is optional and installed during the narration test; use exactly the same model in both benchmarks.
 shutil.copytree(root/'source/tom419',previous/'source/tom419')
 for folder in (previous,root):
@@ -228,10 +230,18 @@ for mode,n in [('txt',1),('txt',6),('mlssrt',12),('tomsrt',12),('vvsrt',1),('vvs
             test('First',folder,mode,n)
 for i in range(2):
     for folder in ((previous,root) if i==0 else (root,previous)):
+        before_runs=set((folder/'runs').glob('*/out*.wav'))
         test("First",folder,"logansrt",20,qa/"Kokoro_Test_US_2min.srt")
+        if folder==previous:
+            new_wav=set((folder/'runs').glob('*/out*.wav'))-before_runs
+            assert len(new_wav)==1,new_wav
+            raw_logan=next(iter(new_wav))
 for i in range(2):
     for folder in ((previous,root) if i==0 else (root,previous)):
         test("First",folder,"liamsrt",50,qa/"Kokoro_Test_US_5min_A.srt")
+for i in range(2):
+    for folder in ((previous,root) if i==0 else (root,previous)):
+        test("First",folder,"logannormsrt",50,qa/"Kokoro_Test_US_5min_A.srt")
 for i in range(2):
     test("First",root,"warmtxt",1)
     test("First",root,"warmvvsrt",1)
@@ -256,41 +266,78 @@ for i in range(3):
     reference=pcm(previous/f'ref{i}.wav')
     control=metrics(x,reference)
     v=metrics(x,y)
-    print('RESULT PCM',i,'raw,20ms envelope,dB,seconds','4114 control',control,'500',v)
+    print('RESULT PCM',i,'raw,20ms envelope,dB,seconds','500 control',control,'510',v)
     assert v[1]>.985 and abs(v[2])<.6 and v[3]<.02 and max(y)>100
     assert v[1]>=control[1]-.012
 evidence=base/'evidence'
 evidence.mkdir(exist_ok=True)
 os.environ['BEO_SHOTS']=str(evidence)
-# 4.1.14 -> 5.0 installation through its existing updater, preserving all nonpayload files.
-before414={p:digest(p) for p in previous.rglob('*') if p.is_file() and p.relative_to(previous).as_posix() not in payload}
-test('FreshUpdaterRunner',work,package,previous)
-assert all(digest(p)==h for p,h in before414.items())
-launch(previous,'5.0')
-# The verified real VOICEVOX installation is under the current LocalAppData
-# state directory. Test its automatic warm-up before the direct-4.1.13
-# scenario isolates (moves) that directory, not against a missing fixture.
-assert exe.is_file() and (exe.parent/'ready.sha256').is_file() and (exe.parent/'engine_internal').is_dir(), 'Installed VOICEVOX fixture missing before warm-up'
-compile_test('WarmUi4112',root,'/reference:'+str(root/app),qa/'WarmUi4112.cs')
-test('WarmUi4112',root)
-# The user's actual path: 4.1.13 directly to 5.0 via native Settings.
-isolate('direct413')
-with zipfile.ZipFile(work/portable) as z:
-    z.extractall(work/'Direct413')
-previous=next((work/'Direct413').rglob(app)).parent
-test('FreshUpdaterRunner',work,old413,previous)
-launch(previous,'4.1.13')
-for d in ['cache','clone','runtime','queue']:
-    marker=previous/d/'direct413-keep.txt'
-    marker.parent.mkdir(exist_ok=True)
-    marker.write_text('do not overwrite')
-before413={p:digest(p) for p in previous.rglob('*') if p.is_file() and p.relative_to(previous).as_posix() not in payload}
-ui_driver(previous)
-run(previous/'UpgradeUI.exe',package,cwd=previous,timeout=65)
-run('powershell','-NoProfile','-Command',"""
+# Isolate actual normalization from model timing. Same spoken Logan PCM,
+# extended to five minutes, unaltered and a headroom-controlled linear fixture.
+import statistics
+raw=pcm(raw_logan)
+repeat=(raw*((7200000+len(raw)-1)//len(raw)))[:7200000]
+fixture=work/'spoken.wav'
+with wave.open(str(fixture),'wb') as w:
+    w.setparams((1,2,24000,0,'NONE','not compressed'));w.writeframes(repeat.tobytes())
+ffmpeg=next(root.rglob('ffmpeg.exe'))
+linear=work/'linear.wav'
+run(ffmpeg,'-v','error','-y','-i',fixture,'-af','volume=4,alimiter=limit=0.1:level=0:latency=1,volume=2',linear)
+# Force dynamic fallback with a greater-than-12 dB boost required while
+# retaining real speech; silence uses the exact legacy copy branch.
+quiet=work/'quiet.wav'
+run(ffmpeg,'-v','error','-y','-i',fixture,'-af','volume=-28dB',quiet)
+silence=work/'silence.wav'
+with wave.open(str(silence),'wb') as w:
+    w.setparams((1,2,24000,0,'NONE','not compressed'));w.writeframes(bytes(24000*2*4))
+for folder in (previous,root):
+    compile_test('Loudness510',folder,'/reference:'+str(folder/app),qa/'Loudness510.cs')
+def loud(folder,source,tag,extra=False):
+    dest=work/(tag+'.wav')
+    cmd=[str(folder/'Loudness510.exe'),str(source),str(dest),'-18']
+    if extra:cmd.append('edge')
+    result=sp.run(cmd,cwd=folder,check=True,timeout=240,capture_output=True,text=True,encoding='utf-8',errors='replace')
+    print(result.stdout,flush=True)
+    m=re.search(r'LOUDNESS_RESULT (\S+) (\S+) (\S+) (\S+)',result.stdout)
+    assert m,result.stdout
+    return tuple(float(x.replace('-Infinity','-inf')) for x in m.groups()),dest,result.stdout
+def compare_loud(source,name,rounds):
+    times=[[],[]]
+    for i in range(rounds):
+        results={}
+        for k in ([0,1] if i%2==0 else [1,0]):
+            folder=(previous,root)[k]
+            results[k]=loud(folder,source,name+str(i)+'-'+str(k),extra=name=='linear' and k==1 and i==0)
+            times[k].append(results[k][0][0])
+        old,new=results[0],results[1]
+        if 'LOUDNESS_FAST_ACCEPTED' in new[2]:
+            assert name not in ('quiet','silence')
+            assert abs(new[0][1]+18)<=.3 and new[0][2]<=-1.05
+            assert abs(new[0][1]-old[0][1])<=.35
+            x,y=pcm(old[1]),pcm(new[1])
+            assert len(x)==len(y)
+            # PCM similarity: ordinary gain only, no altered timing.
+            v=metrics(x,y)
+            assert v[0]>.999 and v[1]>.999 and abs(v[2])<.35 and v[3]==0,v
+            print('PASS fast linear',name,v)
+        else:
+            assert 'LOUDNESS_FAST_FALLBACK' in new[2],new[2]
+            assert name!='linear','controlled linear speech did not accept the fast path'
+            assert pcm(old[1])==pcm(new[1]),'Legacy PCM changed on fallback'
+            print('PASS exact fallback',name)
+        old[1].unlink();new[1].unlink()
+    a,b=map(statistics.median,times)
+    print('LOUDNESS_BENCH',name,'old',a,'new',b,'ratio',a/max(.001,b),flush=True)
+    if name=='linear':assert b<a,'Linear normalization did not accelerate on Windows'
+compare_loud(linear,'linear',3)
+compare_loud(fixture,'speech',2)
+compare_loud(quiet,'quiet',1)
+compare_loud(silence,'silence',1)
+def wait_relaunch(folder):
+    run('powershell','-NoProfile','-Command',"""
 for($i=0;$i -lt 120;$i++){
     Start-Sleep -Milliseconds 500
-    $p=Get-Process V15VoiceStudio -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle.Contains('5.0') -and $_.Responding }
+    $p=Get-Process V15VoiceStudio -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle.Contains('5.1') -and $_.Responding }
     if($p){
         $handle=$p.Handle
         Start-Sleep -Seconds 3
@@ -306,10 +353,40 @@ for($i=0;$i -lt 120;$i++){
 }
 Get-Process V15* | Format-Table Name,MainWindowTitle
 throw 'Automatic relaunch failed'
-""",cwd=previous,timeout=90)
+""",cwd=folder,timeout=90)
+# 5.0 -> 5.1 installation through its existing updater, preserving all nonpayload files.
+before414={p:digest(p) for p in previous.rglob('*') if p.is_file() and p.relative_to(previous).as_posix() not in payload}
+ui_driver(previous)
+run(previous/'UpgradeUI.exe',package,cwd=previous,timeout=65)
+wait_relaunch(previous)
+assert digest(previous/app)==digest(build/app)
+assert all(digest(p)==h for p,h in before414.items())
+print('PASS native 5.0 to 5.1 and preserved',len(before414),'original files')
+launch(previous,'5.1')
+# The verified real VOICEVOX installation is under the current LocalAppData
+# state directory. Test its automatic warm-up before the direct-4.1.13
+# scenario isolates (moves) that directory, not against a missing fixture.
+assert exe.is_file() and (exe.parent/'ready.sha256').is_file() and (exe.parent/'engine_internal').is_dir(), 'Installed VOICEVOX fixture missing before warm-up'
+compile_test('WarmUi4112',root,'/reference:'+str(root/app),qa/'WarmUi4112.cs')
+test('WarmUi4112',root)
+# The user's actual path: 4.1.13 directly to 5.1 via native Settings.
+isolate('direct413')
+with zipfile.ZipFile(work/portable) as z:
+    z.extractall(work/'Direct413')
+previous=next((work/'Direct413').rglob(app)).parent
+test('FreshUpdaterRunner',work,old413,previous)
+launch(previous,'4.1.13')
+for d in ['cache','clone','runtime','queue']:
+    marker=previous/d/'direct413-keep.txt'
+    marker.parent.mkdir(exist_ok=True)
+    marker.write_text('do not overwrite')
+before413={p:digest(p) for p in previous.rglob('*') if p.is_file() and p.relative_to(previous).as_posix() not in payload}
+ui_driver(previous)
+run(previous/'UpgradeUI.exe',package,cwd=previous,timeout=65)
+wait_relaunch(previous)
 assert digest(previous/app)==digest(build/app)
 assert all(digest(p)==h for p,h in before413.items())
-print('PASS direct 4.1.13 to 5.0 and preserved',len(before413),'original files')
+print('PASS direct 4.1.13 to 5.1 and preserved',len(before413),'original files')
 ui_driver(previous)
 run(previous/'UpgradeUI.exe',cwd=previous,timeout=50)
 

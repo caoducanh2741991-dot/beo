@@ -50,7 +50,7 @@ namespace V15Voice {public partial class MainForm {
    bool fresh=freshSrt413.Checked;
    if(fresh){
     if(!o.Locked||o.Anchored||o.Prose||TwoSpeakers||WorkflowChoice!=1){status.Text="Đo không cache chỉ dành cho SRT khóa timeline, một giọng.";return;}
-    if(!Key().StartsWith("K:",StringComparison.Ordinal)){status.Text="Đo SRT không cache 5.0 chỉ dành cho Kokoro.";return;}
+    if(!Key().StartsWith("K:",StringComparison.Ordinal)){status.Text="Đo SRT không cache 5.1 chỉ dành cho Kokoro.";return;}
     o.ReuseLockedAudio=false;
    }
    active=fresh?NewFreshEngine414():RunEngine(cues);var owner=active;

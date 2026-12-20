@@ -25,7 +25,7 @@ public class Timeline414 {
    var target=Scripts.ParseSrt(File.ReadAllText(result.Bundle.Srt));
    var expected=Scripts.ParseSrt(content);
    Check(target.Count==2&&target.Zip(expected,(x,y)=>x.Text==y.Text&&x.Start==y.Start&&x.End==y.End).All(v=>v),"Locked SRT words and both timecodes preserved");
-   Check(File.ReadAllText(path)==content&&result.Bundle.Reports.Length==1&&File.ReadAllText(result.Bundle.Primary).Contains("5.0"),"Source preserved and one versioned report");
+   Check(File.ReadAllText(path)==content&&result.Bundle.Reports.Length==1&&File.ReadAllText(result.Bundle.Primary).Contains("5.1"),"Source preserved and one versioned report");
   }
  }
 }

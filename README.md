@@ -30,3 +30,9 @@ If the optional breath sample folder is absent, Auto continues without inserted 
 ## 5.0 (đang kiểm thử)
 Tích lũy 4.1.14; lên thẳng từ 4.1.13. Giao diện một trang Tạo voice + hàng đợi, chi tiết file, thông báo ngắn, thanh CPU/RAM/GPU/VRAM. Không đổi model/runtime/logic render.
 Manifest 5.0.0 tương ứng assembly 5.0.0.0 để updater cũ so sánh Major/Minor/Build chính xác. UI hiển thị 5.0.
+
+## 5.1 — kiểm thử hiệu năng cân âm lượng
+Nền tảng 5.0 (commit c692f50766be61adfed95e8297b5a1f051647b92).
+Cân âm lượng EBU R128 thử gain tuyến tính khi có đủ khoảng peak/LRA; xác minh đầu ra trước khi xuất; nếu không đạt, dùng nguyên đường loudnorm 2 lượt 5.0. Giữ số sample, tần số, timecode, tất cả nguồn giọng và dữ liệu người dùng.
+Không thay đổi giao diện hay chạy nhiều model GPU song song. Tối ưu hàng đợi song song hậu kỳ cần một vòng kiểm thử độc lập, chưa triển khai.
+Biên dịch bằng source/BUILD_APP_510.cmd. Windows CI đối chứng với ZIP 5.0 đã phát hành, đo cả Logan SRT không cache và cùng PCM trước/sau.

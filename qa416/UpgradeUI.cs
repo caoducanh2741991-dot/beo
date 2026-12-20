@@ -58,7 +58,7 @@ public static class UpgradeUI {
     if(args.Length>0){
      string path=Path.Combine(Path.GetDirectoryName(args[0]),"original.txt");File.WriteAllText(path,Sentence);
      f.GetType().GetMethod("LoadFile",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(f,new object[]{path});
-     var tabs=(TabControl)Field(f,"tabs");tabs.SelectedIndex=3;Application.DoEvents();
+     var tabs=(TabControl)Field(f,"tabs");tabs.SelectedTab=tabs.TabPages.Cast<TabPage>().Single(page=>Walk(page).OfType<Button>().Any(button=>button.Text.Contains("Cập nhật từ ZIP")));Application.DoEvents();
      var b=Walk(tabs.SelectedTab).OfType<Button>().First(x=>x.Text.Contains("Cập nhật từ ZIP"));
      if(!b.Enabled||!b.Visible)throw new Exception("Update button unavailable");
      Task.Run(()=>{try{Pick(args[0]);}catch(Exception ex){Console.WriteLine(ex);Environment.Exit(2);}});
@@ -66,8 +66,8 @@ public static class UpgradeUI {
      if(!f.Visible)result=0;
     }else{
      var cues=(List<Cue>)Field(f,"cues");
-     if(!f.Text.Contains("5.0")||cues.Count!=1||cues[0].Text!=Sentence)throw new Exception("Restored text mismatch");
-     Console.WriteLine("PASS Original 4.1.13 TXT restored by 5.0");
+     if(!f.Text.Contains("5.1")||cues.Count!=1||cues[0].Text!=Sentence)throw new Exception("Restored text mismatch");
+     Console.WriteLine("PASS Original 4.1.13 TXT restored by 5.1");
      var pages=(TabControl)Field(f,"tabs");
      Console.WriteLine("Restored tab "+pages.SelectedIndex);
      pages.SelectedIndex=0;Application.DoEvents();

@@ -1,0 +1,7 @@
+BÉO VOICE STUDIO LITE 5.1
+Cập nhật thẳng từ 5.0 (hoặc 4.1.13/4.1.14): Thiết lập → Cập nhật từ ZIP. Chọn nguyên ZIP cập nhật, không giải nén.
+Giữ chức năng và giao diện 5.0, model, runtime, WAV, cache, hàng đợi, giọng riêng, cấu hình.
+Cân âm lượng: tự thử đường tuyến tính nhanh nếu tín hiệu đủ khoảng an toàn; kiểm chứng LUFS, true peak, độ dài PCM. Nếu không phù hợp hoặc không xác minh được, dùng nguyên thuật toán 5.0. Không đổi mốc SRT hoặc lời kịch bản. Không cần bật tùy chọn mới.
+Báo cáo: LOUDNESS_FAST_ACCEPTED/FALLBACK, FAST_PROBE/GAIN/VERIFY; LOUDNESS_MEASURE/APPLY vẫn gồm thời gian thực, các bước lồng nhau.
+Đo RTX 2070: Auto, giữ Kokoro trên CUDA (thử nghiệm), Khóa timeline tất cả; Tạo mới · không cache WAV; cùng giọng Logan, tốc độ 1.0, cùng cấu hình cân âm lượng. So sánh A/B trên cùng kịch bản và cùng trạng thái nóng/lạnh của model, không xóa cache cũ.
+Không hứa tốc độ tăng cố định; file cần cân âm động vẫn chạy như 5.0 và có thêm bước kiểm tra nhanh. Windows CI không có RTX 2070.
