@@ -23,7 +23,14 @@ class FullSmoke {
      using(var e=new KokoroEngine{Root=root,Speaker=p.Speaker,Kind=p.Kind,ModelFolder=p.ModelFolder,VoiceName=p.Name,Threads=2,DeviceMode="cpu"}){
       e.CheckFiles();
       var w=e.Generate("At sunrise, the village was still quiet.",1,Path.Combine(proof,k+"_"+count+".wav"));
-      Check(w.Rate==24000&&w.Duration>.7&&w.Duration<15&&w.Samples.Any(x=>Math.Abs((int)x)>100),"actual CPU "+p.Name);count++;
+      // Piper VITS (John/Kristin and LibriTTS-R) emits its native 22050 Hz;
+      // Kitten Mini emits 24000 Hz. The renderer subsequently normalizes to 24 kHz.
+      int expectedRate=k==EngineKind.Kitten?24000:22050;
+      Console.WriteLine("VOICE "+p.Name+" rate="+w.Rate+" duration="+w.Duration);
+      Check(w.Rate==expectedRate&&w.Duration>.7&&w.Duration<15&&w.Samples.Any(x=>Math.Abs((int)x)>100),"actual CPU "+p.Name);
+      var normalized=w.Resample(24000);
+      Check(normalized.Rate==24000&&Math.Abs(normalized.Duration-w.Duration)<.001,"native rate resamples without timing drift");
+      count++;
      }
     }
     Check(count==2,"two "+k+" voices");
