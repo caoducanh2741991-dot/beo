@@ -39,7 +39,7 @@ namespace V15Voice {public partial class MainForm {
   if(!unifiedReady50)return;
   var j=queueView50?editingJob:null;
   detailTitle50.Text=j!=null?j.Name+" · "+j.Cues.Count+" đoạn":String.IsNullOrEmpty(sourcePath)?"Bản đang soạn · "+cues.Count+" đoạn":Path.GetFileName(sourcePath)+" · "+cues.Count+" đoạn";
-  draftButton50.Text=queueView50?"Bản đang soạn":"Bản đang soạn ✓";
+  draftButton50.Text=queueView50?"Bản soạn":"Bản soạn ✓";
   detailToggle50.Text=detailsOpen50?"Thu gọn ▴":"Chi tiết ▾";
   report50.Enabled=!busy;beoSelectedFile.Text=j==null?"Bản đang soạn":j.InputPath;
  }
@@ -73,15 +73,18 @@ namespace V15Voice {public partial class MainForm {
   var inspect=batchTools.Controls.Cast<Control>().First(c=>c.Text=="Xem file");
   batchTools.Controls.Remove(inspect);inspect.Dispose();
   var paste=Btn("Dán kịch bản",(s,e)=>Paste());paste.Name="paste50";batchTools.Controls.Add(paste);batchTools.Controls.SetChildIndex(paste,1);
-  draftButton50=Btn("Bản đang soạn",(s,e)=>ActivateDraft50());draftButton50.Name="draft50";batchTools.Controls.Add(draftButton50);batchTools.Controls.SetChildIndex(draftButton50,2);
+  draftButton50=Btn("Bản soạn",(s,e)=>ActivateDraft50());draftButton50.Name="draft50";batchTools.Controls.Add(draftButton50);batchTools.Controls.SetChildIndex(draftButton50,2);
+  var import50=batchTools.Controls.Cast<Control>().First(c=>c.Text=="+ Thêm SRT / TXT");import50.Text="+ SRT/TXT";tips50.SetToolTip(import50,"Thêm một hoặc nhiều tệp SRT / TXT");
+  var folder50=batchTools.Controls.Find("batchFolderImport",true).Single();folder50.Text="+ Thư mục";tips50.SetToolTip(folder50,"Thêm thư mục SRT");
+  tips50.SetToolTip(draftButton50,"Bản đang soạn");batchTools.WrapContents=true;batchTools.AutoScroll=false;
   // Retain the source grid plus selected-script tools.
   var left50=new TableLayoutPanel{Name="unifiedLeft50",Dock=DockStyle.Fill,ColumnCount=1,RowCount=5,Margin=new Padding(0,0,12,0)};
   foreach(int h in new[]{42,25,300,38})left50.RowStyles.Add(new RowStyle(SizeType.Absolute,h));left50.RowStyles.Add(new RowStyle(SizeType.Percent,100));
   left50.Controls.Add(batchTools,0,0);left50.Controls.Add(batchInfo,0,1);left50.Controls.Add(jobGrid,0,2);
   var detailBar=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=3,RowCount=1,Margin=Padding.Empty};detailBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));detailBar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,150));detailBar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,118));
   detailTitle50=new Label{Name="detailTitle50",Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,AutoEllipsis=true,Font=new Font("Segoe UI",10,FontStyle.Bold)};
-  report50=Btn("Xem báo cáo",(s,e)=>ShowReport50(queueView50?editingJob:null));report50.Name="report50";report50.Dock=DockStyle.Fill;report50.Margin=new Padding(2);
-  detailToggle50=Btn("Thu gọn ▴",(s,e)=>{detailsOpen50=!detailsOpen50;LayoutWorkspace50();RefreshDetail50();});detailToggle50.Dock=DockStyle.Fill;detailToggle50.Margin=new Padding(2);
+  report50=Btn("Xem báo cáo",(s,e)=>ShowReport50(queueView50?editingJob:null));report50.Name="report50";report50.AutoSize=false;report50.MinimumSize=System.Drawing.Size.Empty;report50.Dock=DockStyle.Fill;report50.Margin=new Padding(2);
+  detailToggle50=Btn("Thu gọn ▴",(s,e)=>{detailsOpen50=!detailsOpen50;LayoutWorkspace50();RefreshDetail50();});detailToggle50.AutoSize=false;detailToggle50.MinimumSize=System.Drawing.Size.Empty;detailToggle50.Dock=DockStyle.Fill;detailToggle50.Margin=new Padding(2);
   detailBar.Controls.Add(detailTitle50,0,0);detailBar.Controls.Add(report50,1,0);detailBar.Controls.Add(detailToggle50,2,0);left50.Controls.Add(detailBar,0,3);
   detailHost50=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=3,ColumnCount=1,Margin=Padding.Empty};
   detailHost50.RowStyles.Add(new RowStyle(SizeType.Absolute,24));detailHost50.RowStyles.Add(new RowStyle(SizeType.Percent,100));detailHost50.RowStyles.Add(new RowStyle(SizeType.Absolute,68));info.AutoEllipsis=true;info.Font=new Font("Segoe UI",9);detailHost50.Controls.Add(info,0,0);detailHost50.Controls.Add(grid,0,1);detailHost50.Controls.Add(waveHost50,0,2);left50.Controls.Add(detailHost50,0,4);
@@ -140,15 +143,18 @@ namespace V15Voice {public partial class MainForm {
   beoBatchLayout.RowStyles[1].Height=compact?(int)(82*k):(int)(50*k);
   foreach(Control c in actions50.Controls){c.Height=(int)(36*k);c.Margin=new Padding(0,2,6,2);}
   runBatch.MinimumSize=new Size((int)(150*k),(int)(36*k));
-  int toolbarHeight=(int)(36*k),toolbarWidth=0;
+  int toolbarHeight=(int)(36*k);
+  int leftWidth=Math.Max(1,beoBatchLayout.ClientSize.Width-sideWidth-beoBatchLeft.Margin.Horizontal);
+  int usedWidth=0,toolRows=1;
   foreach(Control c in batchTools.Controls){
-   // WinForms autosizing otherwise clips the button text above the scrollbar.
+   // Use measured button widths and wrap when the available row is too narrow.
+   // There is no scrollbar covering buttons or hiding the remaining actions.
    c.AutoSize=false;c.MinimumSize=System.Drawing.Size.Empty;c.Margin=new Padding(0,2,4,2);
-   c.Height=Math.Max(toolbarHeight,c.Font.Height+12);c.Width=Math.Max((int)(60*k),TextRenderer.MeasureText(c.Text,c.Font).Width+22);toolbarWidth+=c.Width+c.Margin.Horizontal;
+   c.Height=Math.Max(toolbarHeight,c.Font.Height+12);c.Width=Math.Max((int)(60*k),TextRenderer.MeasureText(c==draftButton50?"Bản soạn ✓":c.Text,c.Font).Width+20);
+   int buttonWidth=c.Width+c.Margin.Horizontal;if(usedWidth>0&&usedWidth+buttonWidth>leftWidth){toolRows++;usedWidth=0;}usedWidth+=buttonWidth;
    toolbarHeight=Math.Max(toolbarHeight,c.Height);
   }
-  int leftWidth=beoBatchLayout.ClientSize.Width-sideWidth-beoBatchLeft.Margin.Horizontal;
-  int toolHeight=toolbarHeight+6+(toolbarWidth>leftWidth?SystemInformation.HorizontalScrollBarHeight:0);
+  int toolHeight=(toolbarHeight+4)*toolRows+2;
   beoBatchLeft.RowStyles[0].Height=toolHeight;beoBatchLeft.RowStyles[1].Height=(int)(25*k);beoBatchLeft.RowStyles[3].Height=(int)(38*k);
   // Draft mode gives most space to the script; queue mode gives it to the files.
   // Reserve actual detail space (including the waveform) rather than just its title.

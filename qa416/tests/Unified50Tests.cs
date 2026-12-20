@@ -22,10 +22,11 @@ public static class Unified50Tests {
     form.Size=new Size(1440,960);Application.DoEvents();Call(form,"LayoutWorkspace50");Application.DoEvents();
     Console.WriteLine("QUEUE LAYOUT form="+form.Size+" queue="+grid.Bounds+" header="+grid.ColumnHeadersHeight+" row="+grid.Rows[0].Height+" complete="+grid.DisplayedRowCount(false)+" details="+F(form,"detailsOpen50"));
     Check(grid.DisplayedRowCount(false)<=8&&grid.DisplayedRowCount(false)>=7,"seven to eight complete rows at reference size");
-    var tools=(FlowLayoutPanel)F(form,"batchTools");int toolBottom=tools.ClientSize.Height-(tools.HorizontalScroll.Visible?SystemInformation.HorizontalScrollBarHeight:0);
-    Check(tools.Controls.Cast<Control>().All(c=>c.Bottom<=toolBottom),"toolbar buttons are not vertically clipped by scrolling");
     string proof=Environment.GetEnvironmentVariable("BEO_SHOTS");
     if(!String.IsNullOrEmpty(proof))using(var bmp=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(bmp,new Rectangle(0,0,form.Width,form.Height));bmp.Save(Path.Combine(proof,"Queue.png"));}
+    var tools=(FlowLayoutPanel)F(form,"batchTools");
+    Console.WriteLine("TOOLBAR "+tools.ClientSize+" "+String.Join(" | ",tools.Controls.Cast<Control>().Select(c=>c.Text+" "+c.Bounds)));
+    Check(!tools.HorizontalScroll.Visible&&!tools.VerticalScroll.Visible&&tools.Controls.Cast<Control>().All(c=>c.Visible&&tools.ClientRectangle.Contains(c.Bounds)),"all toolbar buttons fully visible, without horizontal or vertical scrolling");
     var toggle=(Button)F(form,"detailToggle50");if((bool)F(form,"detailsOpen50"))toggle.PerformClick();
     form.GetType().GetField("waveform",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(form,new Wave{Rate=24000,Samples=new short[100]});
     Call(form,"RefreshWavePanel");Application.DoEvents();

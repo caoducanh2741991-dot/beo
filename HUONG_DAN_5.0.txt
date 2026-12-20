@@ -1,7 +1,7 @@
 BÉO VOICE STUDIO LITE 5.0
 Cập nhật trực tiếp từ 4.1.13 hoặc 4.1.14 bằng Thiết lập → Cập nhật từ ZIP.
 Giữ toàn bộ model, WAV đã xuất, cache, queue, cấu hình và giọng riêng. Không giải nén gói cập nhật thủ công.
-Tạo voice: thêm một hoặc nhiều SRT/TXT vào danh sách. Chọn dòng để xem kịch bản; tick các file cần tạo, chọn giọng và bấm TẠO FILE. Mở Dán kịch bản để dùng bản đang soạn (chọn nơi lưu WAV khi tạo). Bản đang soạn và danh sách file vẫn độc lập; chuyển qua lại bằng nút Bản đang soạn hoặc chọn dòng.
+Tạo voice: thêm một hoặc nhiều SRT/TXT vào danh sách. Chọn dòng để xem kịch bản; tick các file cần tạo, chọn giọng và bấm TẠO FILE. Mở Dán kịch bản để dùng bản đang soạn (chọn nơi lưu WAV khi tạo). Bản đang soạn và danh sách file vẫn độc lập; chuyển qua lại bằng nút Bản soạn hoặc chọn dòng.
 Danh sách tối đa 8 dòng tùy kích thước cửa sổ; cuộn để xem tiếp. Thu gọn chi tiết khi cần. Chuột phải để đổi thứ tự hoặc chọn file lỗi. Tạm dừng sau file hiện tại; Dừng để yêu cầu hủy. Mở kết quả mở WAV của dòng đang chọn. Lỗi chỉ hiện ngắn; dùng Xem báo cáo để đọc chi tiết khi cần.
 Cấu hình nâng cao: TXT/đích, căn SRT, ngắt nghỉ, hơi thở, giọng gợi ý và bộ thiết lập.
 Thanh hiệu năng: CPU/RAM của BÉO và tiến trình con; GPU/VRAM toàn card NVIDIA (nếu có số liệu). Dấu — là chưa đo được. RAM working set có thể gồm bộ nhớ chia sẻ. Các chỉ số lấy mẫu định kỳ, không phải đo GPU riêng cho BÉO.
