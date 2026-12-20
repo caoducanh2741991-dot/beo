@@ -193,6 +193,8 @@ def ui_driver(folder):
     compile_test('UpgradeUI',folder,'/reference:'+str(folder/app),qa/'UpgradeUI.cs')
 test('FreshUpdaterRunner',work,baseline,previous)
 launch(previous,'4.1.13')
+# Tom is optional and installed during the narration test; use exactly the same model in both benchmarks.
+shutil.copytree(root/'source/tom419',previous/'source/tom419')
 for folder in (previous,root):
     compile_test('Bench',folder,'/reference:'+str(folder/app),qa/'Bench.cs')
     test('Bench',folder)
@@ -297,9 +299,6 @@ try:
     print('PASS private CPU runtime on legacy installation')
 finally:
     (work/'old-api.dll').rename(engine_dll)
-isolate('Queue414')
-compile_test('Queue414',root,'/reference:'+str(root/app),qa/'Queue414.cs')
-test('Queue414',root)
 print('PACKAGE',digest(package),package.stat().st_size)
 
 

@@ -70,3 +70,20 @@ jobs:
           python-version: '3.11'
       - run: python qa416/gpu_real413.py
 
+  queue:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: BEO-Windows-4113
+          run-id: 50511867032
+          github-token: ${{ github.token }}
+          path: baseline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python qa416/queue414.py
