@@ -2,7 +2,7 @@
 import argparse, base64, hashlib, json, math, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 
-VERSION = "dub53-2"
+VERSION = "dub53-3"
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
@@ -110,6 +110,13 @@ def asr(home, work, lang, device, translate, allow_fallback):
     model_dir=home/"models"/"large-v3"
     if not (model_dir/"model.bin").is_file():raise RuntimeError("Chưa cài Whisper large-v3.")
     audio=decode_audio(str(work/"speech.wav"),sampling_rate=16000)
+    # Give quiet recordings enough headroom for Silero and Whisper. Work on
+    # the private mono recognition buffer only, never the mix or saved stems.
+    peak=float(np.max(np.abs(audio),initial=0))
+    if not math.isfinite(peak) or peak<.0001:
+        raise ValueError("Không phát hiện lời nói rõ ràng.")
+    if peak<.125:
+        audio*=min(100.,.5/peak)
     def run(dev):
         m=WhisperModel(str(model_dir),device=dev,compute_type="int8_float16" if dev=="cuda" else "int8",local_files_only=True)
         # Keep time in the original PCM coordinate system. Concatenating VAD

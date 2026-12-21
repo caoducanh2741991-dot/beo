@@ -54,6 +54,7 @@ for lang,config,dur,size in [("zh","cmn_hans_cn",60,"324x576"),("ja","ja_jp",180
     mixed=d/"source.wav";wav(mixed,signal)
     video=d/"input.mp4";dub.ffmpeg("-f","lavfi","-i",f"color=c=0x18304a:s={size}:r=25:d={dur}","-i",mixed,"-c:v","libx264","-pix_fmt","yuv420p","-c:a","aac","-t",dur,video)
     source_hash=dub.sha(video)
+    if lang=="ja":assert .0001<np.max(np.abs(signal))<.02, "quiet Japanese regression fixture changed"
     # Explicit trackless background mode for this speech-only fixture.
     cmd=[sys.executable,src/"dubbing_worker.py","prepare","--home",home,"--work",project,"--input",video,"--language",lang,"--background","mute","--device","cpu"]
     start=time.monotonic();run(*cmd);prep=time.monotonic()-start
