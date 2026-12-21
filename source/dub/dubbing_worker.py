@@ -2,7 +2,7 @@
 import argparse, base64, hashlib, json, math, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 
-VERSION = "dub53-3"
+VERSION = "dub53-4"
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
@@ -159,7 +159,11 @@ def asr(home, work, lang, device, translate, allow_fallback):
                 left=max(0,source[i-1][1] if i else 0,start-.25)
                 right=min(end+.25,source[i+1][0] if i+1<len(source) else len(audio)/16000)
                 clip=audio[round(left*16000):round(right*16000)]
+                # Retain original spelling as context for homophones and proper names.
+                # Whisper still decodes the real audio; no reference translation is supplied.
+                prompt="Source transcript: "+text[-160:]+"\nEnglish translation:"
                 result,_=m.transcribe(clip,language=detected,task="translate",beam_size=5,
+                                      initial_prompt=prompt,temperature=0.0,
                                       vad_filter=False,condition_on_previous_text=False)
                 en=" ".join(" ".join(x.text.strip().split()) for x in result).strip()
                 if not en:raise ValueError(f"Dịch rỗng tại đoạn {i+1}. Hãy nhập SRT Anh.")

@@ -36,6 +36,7 @@ def wav(path,signal,rate=44100):
         w.setparams((1,2,rate,0,"NONE","not compressed"));w.writeframes(np.clip(signal*32767,-32768,32767).astype("<i2").tobytes())
 fixtures=Path(os.environ["RUNNER_TEMP"])/"fleurs53"
 results=[]
+quality_errors=[]
 for lang,config,dur,size in [("zh","cmn_hans_cn",60,"324x576"),("ja","ja_jp",180,"324x576"),("en","en_us",300,"324x576")]:
     d=evidence/lang;d.mkdir();project=d/"project";project.mkdir()
     r=json.loads((fixtures/(config+".json")).read_text(encoding="utf8"))
@@ -68,7 +69,8 @@ for lang,config,dur,size in [("zh","cmn_hans_cn",60,"324x576"),("ja","ja_jp",180
         return min(similarity(" ".join(t for a,b,t in rows if a>=s-1.2 and b<=s+len(audio)/44100+1.5),truth) for s in starts)
     native_sim=best(nr,original);trans_sim=best(tr,reference)
     print("AUTO_TRANSLATION",lang,original,reference,native,translated,native_sim,trans_sim,flush=True)
-    assert native_sim>=.60 and trans_sim>=.40,(lang,native_sim,trans_sim)
+    if not (native_sim>=.60 and trans_sim>=.40):
+        quality_errors.append((lang,native_sim,trans_sim))
     stamp=(project/"prepared.json").stat().st_mtime_ns;run(*cmd);assert stamp==(project/"prepared.json").stat().st_mtime_ns
     voice=d/"english.wav";out=d/"English.mp4"
     raw_hash=dub.sha(project/"translated.srt")
@@ -85,7 +87,7 @@ for lang,config,dur,size in [("zh","cmn_hans_cn",60,"324x576"),("ja","ja_jp",180
     recognized=" ".join(x.text for x in segs);del model
     output_sim=similarity(recognized," ".join(t for a,b,t in tr))
     print("AUTO_OUTPUT",lang,recognized,output_sim,"prepare",prep,"render",render,flush=True)
-    assert output_sim>=.70
+    if not output_sim>=.70:quality_errors.append((lang,"output",output_sim))
     results.append(dict(language=lang,video_seconds=dur,native_similarity=native_sim,translation_similarity=trans_sim,output_similarity=output_sim,prepare_seconds=prep,render_seconds=render,raw_translation=translated,output_asr=recognized))
     # Fresh preparation should actually regenerate a manifest, not hit cache.
     if lang=="zh":
@@ -125,4 +127,5 @@ video=d/"input.mp4";dub.ffmpeg("-f","lavfi","-i","color=s=324x576:r=25:d=4","-f"
 run(sys.executable,src/"dubbing_worker.py","prepare","--home",home,"--work",d/"project","--input",video,"--language","en","--background","mute","--device","cpu",expected=False)
 assert not (d/"project/prepared.json").is_file()
 (evidence/"results.json").write_text(json.dumps(results,ensure_ascii=False,indent=2),encoding="utf-8")
+assert not quality_errors,quality_errors
 print("PASS raw Whisper translation -> Kokoro -> exact video, zh/ja/en, silence, cache, source")
