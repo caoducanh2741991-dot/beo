@@ -35,7 +35,7 @@ namespace V15Voice {
      var part=archive+".part";try {
       var req=(HttpWebRequest)WebRequest.Create(PythonUrl);req.Timeout=40000;req.ReadWriteTimeout=30000;
       using(var response=req.GetResponse())using(var src=response.GetResponseStream())using(var dst=File.Create(part)){
-       var buf=new byte[65536];int n;long sum=0;while((n=src.Read(buf,0,buf.Length))>0){if(cancel())throw new OperationCanceledException();dst.Write(buf,0,n);sum+=n;if(sum>32*1024*1024)throw new IOException("Gói Python vượt giới hạn.");notify(3,"Tải Python riêng · "+(sum/1048576)+" MB");}
+       var buf=new byte[65536];int n;long sum=0,last=-1;while((n=src.Read(buf,0,buf.Length))>0){if(cancel())throw new OperationCanceledException();dst.Write(buf,0,n);sum+=n;if(sum>32*1024*1024)throw new IOException("Gói Python vượt giới hạn.");if(sum/1048576!=last){last=sum/1048576;notify(3,"Tải Python riêng · "+last+" MB");}}
       }
       if(!String.Equals(StateFiles.Hash(part),PythonSha,StringComparison.OrdinalIgnoreCase))throw new IOException("Sai SHA256 bộ Python.");
       if(File.Exists(archive))File.Delete(archive);File.Move(part,archive);

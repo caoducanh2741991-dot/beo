@@ -1,6 +1,7 @@
 """Install only into BEO's new dubbing runtime. Network used only by this command."""
 import argparse, hashlib, json, os, shutil, subprocess, sys, urllib.request, zipfile
 from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent))
 from dubbing_worker import progress, sha, write
 
 PIP_URL="https://files.pythonhosted.org/packages/c9/bc/b7db44f5f39f9d0494071bddae6880eb645970366d0a200022a1a93d57f5/pip-25.0.1-py3-none-any.whl"
