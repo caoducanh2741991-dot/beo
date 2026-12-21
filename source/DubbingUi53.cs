@@ -46,7 +46,7 @@ namespace V15Voice {public partial class MainForm {
   var editor=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2};editor.RowStyles.Add(new RowStyle(SizeType.Absolute,25));editor.RowStyles.Add(new RowStyle(SizeType.Percent,100));editor.Controls.Add(new Label{Text="SRT tiếng Anh · có thể sửa trước khi xuất",Dock=DockStyle.Fill},0,0);
   dubText53.Multiline=true;dubText53.ScrollBars=ScrollBars.Both;dubText53.WordWrap=true;dubText53.Dock=DockStyle.Fill;editor.Controls.Add(dubText53,0,1);split.Controls.Add(editor,1,0);layout.Controls.Add(split,0,2);
   dubActions53=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=false,AutoScroll=true};
-  dubActions53.Controls.Add(Btn("Dịch & duyệt",async(s,e)=>await RunDub53(false,false)));
+  dubActions53.Controls.Add(Btn("Dịch và duyệt",async(s,e)=>await RunDub53(false,false)));
   dubActions53.Controls.Add(Btn("LỒNG TIẾNG",async(s,e)=>await RunDub53(true,false),true));
   dubActions53.Controls.Add(Btn("Chạy hàng đợi",async(s,e)=>await RunDub53(true,true)));
   dubActions53.Controls.Add(Btn("Xóa cache / dịch lại",(s,e)=>{if(dubEditing53!=null){dubEditing53.PrepareKey="";dubEditing53.Reference="";dubEditing53.State="Chờ";try{File.Delete(Path.Combine(dubEditing53.Folder,"prepared.json"));File.Delete(Path.Combine(dubEditing53.Folder,"draft.srt"));var c=Path.Combine(dubEditing53.Folder,"cue-cache");if(Directory.Exists(c))Directory.Delete(c,true);}catch(Exception x){DubError53(x);return;}dubText53.Clear();RefreshDub53();SaveDub53();}}));

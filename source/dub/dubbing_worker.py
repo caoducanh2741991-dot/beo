@@ -159,14 +159,18 @@ def asr(home, work, lang, device, translate, allow_fallback):
                 left=max(0,source[i-1][1] if i else 0,start-.25)
                 right=min(end+.25,source[i+1][0] if i+1<len(source) else len(audio)/16000)
                 clip=audio[round(left*16000):round(right*16000)]
-                # Retain original spelling as context for homophones and proper names.
-                # Whisper still decodes the real audio; no reference translation is supplied.
-                prompt="Source transcript: "+text[-160:]+"\nEnglish translation:"
-                result,_=m.transcribe(clip,language=detected,task="translate",beam_size=5,
-                                      initial_prompt=prompt,temperature=0.0,
-                                      vad_filter=False,condition_on_previous_text=False)
-                en=" ".join(" ".join(x.text.strip().split()) for x in result).strip()
-                if not en:raise ValueError(f"Dịch rỗng tại đoạn {i+1}. Hãy nhập SRT Anh.")
+                # Source-language prompts can cause verbatim copies. Use only
+                # target-language context for CJK, retry without it on script leakage.
+                prompt="The following is a faithful English translation. Names, places and geographical terms are written in standard English." if detected in ("zh","ja","ko") else None
+                for context_prompt in ([prompt,None] if prompt else [None]):
+                    result,_=m.transcribe(clip,language=detected,task="translate",beam_size=5,
+                                          initial_prompt=context_prompt,vad_filter=False,condition_on_previous_text=False)
+                    en=" ".join(" ".join(x.text.strip().split()) for x in result).strip()
+                    if not en or en.casefold()==text.casefold() or re.search(r"[一-鿿ぁ-ヿ가-힣]",en):
+                        en=""
+                        continue
+                    break
+                if not en:raise ValueError(f"Chưa dịch được đoạn {i+1}. Hãy nhập SRT Anh.")
                 translated.append((start,end,en))
                 progress(35+int(28*(i+1)/len(source)),f"Dịch {i+1}/{len(source)}")
         return source,translated,detected
