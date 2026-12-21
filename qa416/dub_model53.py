@@ -36,3 +36,5 @@ evidence=base/"dub-evidence";evidence.mkdir(exist_ok=True)
 shutil.copyfile(home/"ready.json",evidence/"ready.json")
 # Execute the real model integration script in the installed, isolated runtime.
 run(py,qa/"dub_e2e53.py",home,root,src/"dub",evidence,timeout=2500)
+
+run(py,qa/"dub_auto53.py",home,root,src/"dub",evidence,timeout=3300)

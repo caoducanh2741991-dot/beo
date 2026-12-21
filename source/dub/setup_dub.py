@@ -61,14 +61,21 @@ def main():
         os.environ["PIP_CACHE_DIR"]=str(home/"downloads/pip-cache")
         index="https://download.pytorch.org/whl/"+("cu124" if args.device=="gpu" else "cpu")
         pip("--upgrade","--only-binary=:all:","torch==2.5.1"+("+cu124" if args.device=="gpu" else "+cpu"),"torchaudio==2.5.1"+("+cu124" if args.device=="gpu" else "+cpu"),"--index-url",index,"--extra-index-url","https://pypi.org/simple")
-        pip("--upgrade","numpy==1.26.4","faster-whisper==1.1.1","ctranslate2==4.6.0","demucs==4.0.1","imageio-ffmpeg==0.6.0","setuptools==75.8.2")
+        pip("--upgrade","numpy==1.26.4","requests==2.32.5","huggingface-hub==0.34.4","soundfile==0.13.1","faster-whisper==1.1.1","ctranslate2==4.6.0","demucs==4.0.1","imageio-ffmpeg==0.6.0","setuptools==75.8.2")
+        subprocess.run([sys.executable,"-m","pip","check"],check=True)
     checkpoint=install_models(home)
-    import gc,torch,imageio_ffmpeg
+    import gc,torch,imageio_ffmpeg,torchaudio,tempfile
     from demucs.pretrained import get_model
     from faster_whisper import WhisperModel
     m=get_model("955717e8",repo=checkpoint.parent);del m;gc.collect()
     m=WhisperModel(str(home/"models/large-v3"),device="cpu",compute_type="int8",local_files_only=True);del m;gc.collect()
     if not Path(imageio_ffmpeg.get_ffmpeg_exe()).is_file():raise IOError("Thiếu FFmpeg.")
+    # Exercise the bundled Windows audio backend before marking the installation ready.
+    with tempfile.TemporaryDirectory(dir=home) as t:
+        path=str(Path(t)/"check.wav")
+        torchaudio.save(path,torch.zeros(2,4410),44100,encoding="PCM_F",bits_per_sample=32,backend="soundfile")
+        audio,sr=torchaudio.load(path,backend="soundfile")
+        if sr!=44100 or audio.shape!=(2,4410):raise IOError("Backend âm thanh không hoạt động.")
     files={str(f.relative_to(home)).replace(os.sep,"/"):sha(f) for f in [checkpoint,*[p for p in (home/"models/large-v3").iterdir() if p.is_file()]]}
     write(ready,json.dumps(dict(version="dub53-1",files=files,cuda_available=torch.cuda.is_available(),install_device=args.device),indent=2))
     progress(100,"Đã cài và nạp thử model. Có thể chạy offline.")

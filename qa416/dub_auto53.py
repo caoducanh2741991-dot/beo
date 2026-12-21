@@ -1,0 +1,111 @@
+"""Real automatic multilingual integration. No human replacement of Whisper SRT.
+FLEURS test split CC BY 4.0; source audio is slowed only in test fixtures to
+model a calm narrator with enough time for the translated phrase.
+"""
+import difflib, hashlib, json, os, re, subprocess as sp, sys, time, unicodedata, urllib.parse, urllib.request, wave
+from pathlib import Path
+home,root,src,evidence=map(Path,sys.argv[1:5])
+sys.path.insert(0,str(src))
+import dubbing_worker as dub
+import numpy as np
+import av
+from faster_whisper.audio import decode_audio
+from faster_whisper import WhisperModel
+evidence=evidence/"auto";evidence.mkdir()
+def request(url):
+    with urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"BEO-QA/5.3"}),timeout=90) as f:return f.read()
+def rows(config):
+    query=urllib.parse.urlencode(dict(dataset="google/fleurs",config=config,split="test",offset=0,length=100))
+    return [x["row"] for x in json.loads(request("https://datasets-server.huggingface.co/rows?"+query))["rows"]]
+def normalized(s):
+    return "".join(c for c in unicodedata.normalize("NFKC",s).lower() if c.isalnum())
+def similarity(a,b):
+    return difflib.SequenceMatcher(None,normalized(a),normalized(b),autojunk=False).ratio()
+def parse(s):
+    result=[]
+    def sec(h):
+        a,b,c=h.replace(",",".").split(":");return int(a)*3600+int(b)*60+float(c)
+    for block in s.strip().split("\n\n"):
+        ls=block.splitlines();a,b=ls[1].split(" --> ")
+        result.append((sec(a),sec(b)," ".join(ls[2:])))
+    return result
+def run(*args,expected=True):
+    p=sp.run([str(a) for a in args],timeout=1400)
+    assert (p.returncode==0)==expected, (p.returncode,args)
+def frames(p):
+    with av.open(str(p)) as f:
+        # Hash elementary video packet data, independent of rewritten metadata.
+        return hashlib.sha256(b"".join(bytes(packet) for packet in f.demux(video=0) if packet.size)).hexdigest()
+def wav(path,signal,rate=44100):
+    with wave.open(str(path),"wb") as w:
+        w.setparams((1,2,rate,0,"NONE","not compressed"));w.writeframes(np.clip(signal*32767,-32768,32767).astype("<i2").tobytes())
+eng=rows("en_us");enmap={str(r["id"]):r for r in eng}
+results=[]
+for lang,config,dur,size in [("zh","cmn_hans_cn",60,"320x568"),("ja","ja_jp",180,"320x568"),("en","en_us",300,"320x568")]:
+    d=evidence/lang;d.mkdir();project=d/"project";project.mkdir()
+    matching=[r for r in (eng if lang=="en" else rows(config)) if str(r["id"]) in enmap and 5<=len(enmap[str(r["id"])]["transcription"].split())<=18]
+    assert matching, "No matching parallel test sample"
+    r=matching[0];reference=enmap[str(r["id"])]["transcription"]
+    original=r["transcription"];asset=r["audio"][0]["src"]
+    sample=d/"sample.audio";sample.write_bytes(request(asset))
+    fixture=dict(dataset="google/fleurs",license="CC BY 4.0",config=config,id=r["id"],source_url=asset,sha256=dub.sha(sample),native_reference=original,english_reference=reference,fixture_atempo=.70,video_seconds=dur)
+    (d/"reference.json").write_text(json.dumps(fixture,ensure_ascii=False,indent=2),encoding="utf-8")
+    slow=d/"slow.wav";dub.ffmpeg("-i",sample,"-af","atempo=0.70","-ac","1","-ar","44100","-c:a","pcm_s16le",slow)
+    audio=decode_audio(str(slow),sampling_rate=44100)
+    # Real natural utterance repeated separated by several seconds of silence,
+    # including the long central rest of each video. No hand-edited cue timing.
+    starts=[2,dur-int(np.ceil(len(audio)/44100))-3]
+    assert starts[1]>starts[0]+len(audio)/44100+8
+    signal=np.zeros(dur*44100,dtype=np.float32)
+    for at in starts:signal[at*44100:at*44100+len(audio)]=audio*.8
+    mixed=d/"source.wav";wav(mixed,signal)
+    video=d/"input.mp4";dub.ffmpeg("-f","lavfi","-i",f"color=c=0x18304a:s={size}:r=25:d={dur}","-i",mixed,"-c:v","libx264","-pix_fmt","yuv420p","-c:a","aac","-t",dur,video)
+    source_hash=dub.sha(video)
+    # Explicit trackless background mode for this speech-only fixture.
+    cmd=[sys.executable,src/"dubbing_worker.py","prepare","--home",home,"--work",project,"--input",video,"--language",lang,"--background","mute","--device","cpu"]
+    start=time.monotonic();run(*cmd);prep=time.monotonic()-start
+    native=(project/"source.srt").read_text(encoding="utf-8");translated=(project/"translated.srt").read_text(encoding="utf-8")
+    nr=parse(native);tr=parse(translated);assert nr and len(nr)==len(tr)
+    assert [(a,b) for a,b,t in nr]==[(a,b) for a,b,t in tr]
+    assert all(any(a>=s-1.2 and b<=s+len(audio)/44100+1.5 for s in starts) for a,b,t in nr), "hallucination during silence"
+    # Check transcription against native public truth and translation against
+    # its English parallel sentence; scores are diagnostic, not equivalence %.
+    def best(rows,truth):
+        return min(similarity(" ".join(t for a,b,t in rows if a>=s-1.2 and b<=s+len(audio)/44100+1.5),truth) for s in starts)
+    native_sim=best(nr,original);trans_sim=best(tr,reference)
+    print("AUTO_TRANSLATION",lang,original,reference,native,translated,native_sim,trans_sim,flush=True)
+    assert native_sim>=.60 and trans_sim>=.40,(lang,native_sim,trans_sim)
+    stamp=(project/"prepared.json").stat().st_mtime_ns;run(*cmd);assert stamp==(project/"prepared.json").stat().st_mtime_ns
+    voice=d/"english.wav";out=d/"English.mp4"
+    raw_hash=dub.sha(project/"translated.srt")
+    start=time.monotonic();run(root/"DubReal53.exe","render",root,project,voice);render=time.monotonic()-start
+    assert dub.sha(project/"translated.srt")==raw_hash
+    run(sys.executable,src/"dubbing_worker.py","mux","--home",home,"--work",project,"--input",video,"--voice",voice,"--output",out)
+    assert dub.sha(video)==source_hash and dub.duration_info(out)==dub.duration_info(video) and frames(out)==frames(video)
+    w=decode_audio(str(voice),sampling_rate=24000)
+    assert len(w)==dur*24000
+    # A silent region far from both spoken blocks must remain digitally silent.
+    mid=dur//2;assert np.max(np.abs(w[(mid-2)*24000:(mid+2)*24000]))<1e-5
+    model=WhisperModel(str(home/"models/large-v3"),device="cpu",compute_type="int8",local_files_only=True)
+    segs,_=model.transcribe(str(voice),language="en",vad_filter=True,condition_on_previous_text=False)
+    recognized=" ".join(x.text for x in segs);del model
+    output_sim=similarity(recognized," ".join(t for a,b,t in tr))
+    print("AUTO_OUTPUT",lang,recognized,output_sim,"prepare",prep,"render",render,flush=True)
+    assert output_sim>=.70
+    results.append(dict(language=lang,video_seconds=dur,native_similarity=native_sim,translation_similarity=trans_sim,output_similarity=output_sim,prepare_seconds=prep,render_seconds=render,raw_translation=translated,output_asr=recognized))
+    # Fresh preparation should actually regenerate a manifest, not hit cache.
+    if lang=="zh":
+        # Verify cue-level reuse separately from prepared cache, then fresh render.
+        cached=d/"cached.wav";run(root/"DubReal53.exe","render",root,project,cached,"cache")
+        assert "NEW" in (d/"voice-timing.txt").read_text(encoding="utf-8")
+        repeat=d/"repeat.wav";run(root/"DubReal53.exe","render",root,project,repeat,"cache")
+        assert "CACHE" in (d/"voice-timing.txt").read_text(encoding="utf-8") and "NEW" not in (d/"voice-timing.txt").read_text(encoding="utf-8")
+        assert dub.sha(cached)==dub.sha(repeat)==dub.sha(voice)
+        run(*cmd,"--fresh");assert (project/"prepared.json").stat().st_mtime_ns!=stamp
+# All-silence input should fail visibly, not create a prepared cache or output.
+d=evidence/"silence";d.mkdir()
+video=d/"input.mp4";dub.ffmpeg("-f","lavfi","-i","color=s=320x568:r=25:d=4","-f","lavfi","-i","anullsrc=r=44100:cl=mono","-t","4","-c:v","libx264","-c:a","aac",video)
+run(sys.executable,src/"dubbing_worker.py","prepare","--home",home,"--work",d/"project","--input",video,"--language","en","--background","mute","--device","cpu",expected=False)
+assert not (d/"project/prepared.json").is_file()
+(evidence/"results.json").write_text(json.dumps(results,ensure_ascii=False,indent=2),encoding="utf-8")
+print("PASS raw Whisper translation -> Kokoro -> exact video, zh/ja/en, silence, cache, source")

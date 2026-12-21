@@ -77,7 +77,7 @@ def separate(audio, work, home, method, device, allow_fallback):
         raise RuntimeError("Checkpoint tách giọng không đúng; cài lại.")
     model=get_model("955717e8",repo=model_repo)
     model.eval()
-    wav,sr=torchaudio.load(str(audio))
+    wav,sr=torchaudio.load(str(audio),backend="soundfile")
     if sr!=44100 or wav.shape[0]!=2: raise ValueError("PCM đầu vào không đúng.")
     # Model inference on bounded overlapping chunks; no simultaneous ASR/TTS.
     def infer(dev,segment):
@@ -88,7 +88,7 @@ def separate(audio, work, home, method, device, allow_fallback):
         for v,p in [(speech,"speech.wav"),(bg,"background.wav")]:
             if not torch.isfinite(v).all() or v.shape!=wav.shape:raise ValueError("Stem không hợp lệ.")
             # Float WAV avoids independently clipping separated stems.
-            torchaudio.save(str(work/p),v,sr,encoding="PCM_F",bits_per_sample=32)
+            torchaudio.save(str(work/p),v,sr,encoding="PCM_F",bits_per_sample=32,backend="soundfile")
     try: infer(device,5.0)
     except Exception:
         if not allow_fallback or device=="cpu":raise
