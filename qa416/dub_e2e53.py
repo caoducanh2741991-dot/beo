@@ -43,6 +43,10 @@ meta=json.loads((work/"prepared.json").read_text())
 assert meta["language"]=="vi" and meta["asr_device"]=="cpu" and meta["separation_device"]=="cpu"
 orig=(work/"source.srt").read_text(encoding="utf-8");en=(work/"translated.srt").read_text(encoding="utf-8")
 print("NATIVE",orig,"TRANSLATED",en,flush=True)
+import re
+for track in (orig,en):
+    anchors=[float(v.replace(",",".")) for v in re.findall(r"00:00:(\d{2},\d{3}) -->",track)]
+    assert len(anchors)==2 and all(abs(a-b)<.9 for a,b in zip(anchors,[2,15])),anchors
 assert "tết" in orig.lower() or "năm mới" in orig.lower(),orig
 assert any(k in en.lower() for k in ("new year","tet","new year's")),en
 assert any(k in en.lower() for k in ("hope","wish","expect")),en

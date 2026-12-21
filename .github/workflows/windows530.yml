@@ -181,6 +181,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - run: python -m pip install pyarrow==19.0.1
+      - run: python qa416/fleurs53.py
       - run: python qa416/dub_model53.py
       - uses: actions/upload-artifact@v4
         if: always()
@@ -190,6 +192,7 @@ jobs:
           if-no-files-found: ignore
 
   separation_compare:
+    if: always() && !cancelled()
     needs: dub_model
     runs-on: ubuntu-latest
     timeout-minutes: 50

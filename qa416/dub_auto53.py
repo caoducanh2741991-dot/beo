@@ -12,11 +12,6 @@ import av
 from faster_whisper.audio import decode_audio
 from faster_whisper import WhisperModel
 evidence=evidence/"auto";evidence.mkdir()
-def request(url):
-    with urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"BEO-QA/5.3"}),timeout=90) as f:return f.read()
-def rows(config):
-    query=urllib.parse.urlencode(dict(dataset="google/fleurs",config=config,split="test",offset=0,length=100))
-    return [x["row"] for x in json.loads(request("https://datasets-server.huggingface.co/rows?"+query))["rows"]]
 def normalized(s):
     return "".join(c for c in unicodedata.normalize("NFKC",s).lower() if c.isalnum())
 def similarity(a,b):
@@ -39,15 +34,13 @@ def frames(p):
 def wav(path,signal,rate=44100):
     with wave.open(str(path),"wb") as w:
         w.setparams((1,2,rate,0,"NONE","not compressed"));w.writeframes(np.clip(signal*32767,-32768,32767).astype("<i2").tobytes())
-eng=rows("en_us");enmap={str(r["id"]):r for r in eng}
+fixtures=Path(os.environ["RUNNER_TEMP"])/"fleurs53"
 results=[]
 for lang,config,dur,size in [("zh","cmn_hans_cn",60,"324x576"),("ja","ja_jp",180,"324x576"),("en","en_us",300,"324x576")]:
     d=evidence/lang;d.mkdir();project=d/"project";project.mkdir()
-    matching=[r for r in (eng if lang=="en" else rows(config)) if str(r["id"]) in enmap and 5<=len(enmap[str(r["id"])]["transcription"].split())<=18]
-    assert matching, "No matching parallel test sample"
-    r=matching[0];reference=enmap[str(r["id"])]["transcription"]
-    original=r["transcription"];asset=r["audio"][0]["src"]
-    sample=d/"sample.audio";sample.write_bytes(request(asset))
+    r=json.loads((fixtures/(config+".json")).read_text(encoding="utf8"))
+    original=r["transcription"];reference=r["reference"];asset=r["src"]
+    sample=d/"sample.audio";sample.write_bytes((fixtures/(config+".audio")).read_bytes())
     fixture=dict(dataset="google/fleurs",license="CC BY 4.0",config=config,id=r["id"],source_url=asset,sha256=dub.sha(sample),native_reference=original,english_reference=reference,fixture_atempo=.70,video_seconds=dur)
     (d/"reference.json").write_text(json.dumps(fixture,ensure_ascii=False,indent=2),encoding="utf-8")
     slow=d/"slow.wav";dub.ffmpeg("-i",sample,"-af","atempo=0.70","-ac","1","-ar","44100","-c:a","pcm_s16le",slow)

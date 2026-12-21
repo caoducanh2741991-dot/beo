@@ -2,7 +2,7 @@
 import argparse, base64, hashlib, json, math, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 
-VERSION = "dub53-1"
+VERSION = "dub53-2"
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
@@ -112,32 +112,48 @@ def asr(home, work, lang, device, translate, allow_fallback):
     audio=decode_audio(str(work/"speech.wav"),sampling_rate=16000)
     def run(dev):
         m=WhisperModel(str(model_dir),device=dev,compute_type="int8_float16" if dev=="cuda" else "int8",local_files_only=True)
-        opts=dict(language=None if lang=="auto" else lang,beam_size=5,vad_filter=True,condition_on_previous_text=False,word_timestamps=False)
-        segs,info=m.transcribe(audio,task="transcribe",**opts)
+        # Keep time in the original PCM coordinate system. Concatenating VAD
+        # chunks before ASR can place the next line in the preceding silence.
+        from faster_whisper.vad import get_speech_timestamps, VadOptions
+        windows=get_speech_timestamps(audio,VadOptions(min_silence_duration_ms=1000,speech_pad_ms=240))
         source=[]
-        for s in segs:
-            start=max(0,round(s.start,3))
-            end=min(round(len(audio)/16000,3),round(s.end,3))
-            if source:start=max(start,source[-1][1])
-            text=" ".join(s.text.strip().split())
-            if end-start<.08 or not text:continue
-            # Reject low-confidence nonspeech rather than fabricate speech in long rests.
-            if s.no_speech_prob>.6 and s.avg_logprob< -1:continue
-            source.append((start,end,text))
+        detected=None if lang=="auto" else lang
+        for window in windows:
+            first,last=window["start"],window["end"]
+            segs,info=m.transcribe(audio[first:last],task="transcribe",language=detected,
+                beam_size=5,vad_filter=False,condition_on_previous_text=False,word_timestamps=False)
+            kept=[]
+            for seg in segs:
+                start=max(first/16000,first/16000+seg.start)
+                end=min(last/16000,first/16000+seg.end)
+                text=" ".join(seg.text.strip().split())
+                if not text or end-start<.08 or (seg.no_speech_prob>.6 and seg.avg_logprob< -1):continue
+                kept.append((start,end,text))
+            if not kept:continue
+            detected=info.language
+            # Translate one complete short utterance, preserving its outer
+            # boundaries, so fragments do not lose their sentence context.
+            if last-first<=20*16000:
+                kept=[(kept[0][0],kept[-1][1]," ".join(x[2] for x in kept))]
+            for start,end,text in kept:
+                start=max(round(start,3),source[-1][1] if source else 0)
+                end=round(end,3)
+                if end-start<.08:raise ValueError("Mốc lời chồng nhau. Hãy kiểm tra SRT.")
+                source.append((start,end,text))
         if not source:raise ValueError("Không phát hiện lời nói rõ ràng.")
-        if not translate and info.language!="en":raise ValueError("Chỉ thay giọng yêu cầu nguồn tiếng Anh.")
+        if not translate and detected!="en":raise ValueError("Chỉ thay giọng yêu cầu nguồn tiếng Anh.")
         translated=[]
-        if info.language=="en":translated=source[:]
+        if detected=="en":translated=source[:]
         else:
             for i,(start,end,text) in enumerate(source):
                 clip=audio[int(start*16000):int(end*16000)]
-                result,_=m.transcribe(clip,language=info.language,task="translate",beam_size=5,
+                result,_=m.transcribe(clip,language=detected,task="translate",beam_size=5,
                                       vad_filter=False,condition_on_previous_text=False)
                 en=" ".join(" ".join(x.text.strip().split()) for x in result).strip()
                 if not en:raise ValueError(f"Dịch rỗng tại đoạn {i+1}. Hãy nhập SRT Anh.")
                 translated.append((start,end,en))
                 progress(35+int(28*(i+1)/len(source)),f"Dịch {i+1}/{len(source)}")
-        return source,translated,info.language
+        return source,translated,detected
     try:return (*run(device),device)
     except Exception as e:
         if device!="cuda" or not allow_fallback:raise
