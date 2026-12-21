@@ -41,7 +41,7 @@ def wav(path,signal,rate=44100):
         w.setparams((1,2,rate,0,"NONE","not compressed"));w.writeframes(np.clip(signal*32767,-32768,32767).astype("<i2").tobytes())
 eng=rows("en_us");enmap={str(r["id"]):r for r in eng}
 results=[]
-for lang,config,dur,size in [("zh","cmn_hans_cn",60,"320x568"),("ja","ja_jp",180,"320x568"),("en","en_us",300,"320x568")]:
+for lang,config,dur,size in [("zh","cmn_hans_cn",60,"324x576"),("ja","ja_jp",180,"324x576"),("en","en_us",300,"324x576")]:
     d=evidence/lang;d.mkdir();project=d/"project";project.mkdir()
     matching=[r for r in (eng if lang=="en" else rows(config)) if str(r["id"]) in enmap and 5<=len(enmap[str(r["id"])]["transcription"].split())<=18]
     assert matching, "No matching parallel test sample"
@@ -104,7 +104,7 @@ for lang,config,dur,size in [("zh","cmn_hans_cn",60,"320x568"),("ja","ja_jp",180
         run(*cmd,"--fresh");assert (project/"prepared.json").stat().st_mtime_ns!=stamp
 # All-silence input should fail visibly, not create a prepared cache or output.
 d=evidence/"silence";d.mkdir()
-video=d/"input.mp4";dub.ffmpeg("-f","lavfi","-i","color=s=320x568:r=25:d=4","-f","lavfi","-i","anullsrc=r=44100:cl=mono","-t","4","-c:v","libx264","-c:a","aac",video)
+video=d/"input.mp4";dub.ffmpeg("-f","lavfi","-i","color=s=324x576:r=25:d=4","-f","lavfi","-i","anullsrc=r=44100:cl=mono","-t","4","-c:v","libx264","-c:a","aac",video)
 run(sys.executable,src/"dubbing_worker.py","prepare","--home",home,"--work",d/"project","--input",video,"--language","en","--background","mute","--device","cpu",expected=False)
 assert not (d/"project/prepared.json").is_file()
 (evidence/"results.json").write_text(json.dumps(results,ensure_ascii=False,indent=2),encoding="utf-8")

@@ -205,7 +205,7 @@ jobs:
           name: Dubbing-evidence-530
           path: dub-evidence
       - run: python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.5.1 torchaudio==2.5.1
-      - run: python -m pip install "numpy==1.26.4" "soundfile==0.13.1" "faster-whisper==1.2.1" "requests==2.32.5" "bandit-infer @ git+https://github.com/openmirlab/bandit-infer.git@96ea0ec12aeb444f379c2f5145fb8ee58b58cf19"
+      - run: python -m pip install "numpy==1.26.4" "soundfile==0.13.1" "av==14.2.0" "faster-whisper==1.2.1" "requests==2.32.5" "bandit-infer @ git+https://github.com/openmirlab/bandit-infer.git@96ea0ec12aeb444f379c2f5145fb8ee58b58cf19"
       - run: python qa416/dub_compare53.py dub-evidence comparison-evidence
         env:
           HF_HUB_DISABLE_XET: '1'

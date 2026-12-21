@@ -38,9 +38,17 @@ def install_models(home):
                       allow_patterns=["model.bin","config.json","tokenizer.json","preprocessor_config.json","vocabulary.*"])
     progress(85,"Tải model tách thoại thử nghiệm Demucs...")
     checkpoint=home/"models/demucs/955717e8-8726e21a.th"
-    # The upstream filename includes the published SHA256 prefix; keep the full
-    # hash of the installed bytes in the local manifest.
-    download(DEMUCS_URL,checkpoint,"8726e21a")
+    # Verify pinned weights before loading either model.
+    download(DEMUCS_URL,checkpoint,"8726e21a993978c7ba086d3872e7608d7d5bfca646ca4aca459ffda844faa8b4")
+    for name,digest in {
+        "models/demucs/955717e8-8726e21a.th": "8726e21a993978c7ba086d3872e7608d7d5bfca646ca4aca459ffda844faa8b4",
+        "models/large-v3/config.json": "a9306624f5ec14270a014b647e5c316b6e03a662c369758d1b90697a7b0655b9",
+        "models/large-v3/model.bin": "69f74147e3334731bc3a76048724833325d2ec74642fb52620eda87352e3d4f1",
+        "models/large-v3/preprocessor_config.json": "7ccc62c6f2765af1f3b46c00c9b5894426835a05021c8b9c01eecb6dfb542711",
+        "models/large-v3/tokenizer.json": "6d8cbd7cd0d8d5815e478dac67b85a26bbe77c1f5e0c6d76d1ce2abc0e5f21ca",
+        "models/large-v3/vocabulary.json": "c69260f2ab26d659b7c398f9a2b2b48ed0df16c3b47d7326782fd9cba71690c1"
+}.items():
+        if sha(home/name)!=digest:raise IOError("Sai SHA256 "+name)
     return checkpoint
 
 def main():
@@ -61,8 +69,16 @@ def main():
         os.environ["PIP_CACHE_DIR"]=str(home/"downloads/pip-cache")
         index="https://download.pytorch.org/whl/"+("cu124" if args.device=="gpu" else "cpu")
         pip("--upgrade","--only-binary=:all:","torch==2.5.1"+("+cu124" if args.device=="gpu" else "+cpu"),"torchaudio==2.5.1"+("+cu124" if args.device=="gpu" else "+cpu"),"--index-url",index,"--extra-index-url","https://pypi.org/simple")
-        pip("--upgrade","numpy==1.26.4","requests==2.32.5","huggingface-hub==0.34.4","soundfile==0.13.1","faster-whisper==1.1.1","ctranslate2==4.6.0","demucs==4.0.1","imageio-ffmpeg==0.6.0","setuptools==75.8.2")
+        pip("--upgrade","numpy==1.26.4","av==14.2.0","requests==2.32.5","huggingface-hub==0.34.4","soundfile==0.13.1","faster-whisper==1.1.1","ctranslate2==4.6.0","demucs==4.0.1","imageio-ffmpeg==0.6.0","setuptools==75.8.2")
         subprocess.run([sys.executable,"-m","pip","check"],check=True)
+    # Check the exact decoder call used by faster-whisper before downloading weights.
+    import av, io, wave
+    buf=io.BytesIO()
+    with wave.open(buf,"wb") as w:
+        w.setparams((1,2,16000,0,"NONE",""));w.writeframes(bytes(3200))
+    buf.seek(0)
+    with av.open(buf,mode="r",metadata_errors="ignore") as container:
+        if not list(container.decode(audio=0)):raise IOError("PyAV decode failed")
     checkpoint=install_models(home)
     import gc,torch,imageio_ffmpeg,torchaudio,tempfile
     from demucs.pretrained import get_model

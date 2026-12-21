@@ -4,6 +4,7 @@ import hashlib, json, math, os, shutil, subprocess as sp, sys, tempfile, urllib.
 from pathlib import Path
 import re
 assert sys.platform=="win32" and os.environ.get("GITHUB_ACTIONS")=="true"
+os.environ["PYTHONUTF8"]="1"
 base=Path.cwd();src=base/"source";qa=base/"qa416"
 work=Path(tempfile.mkdtemp(prefix="BEO dub 53 "))
 home=work/"runtime isolated";home.mkdir()
@@ -30,11 +31,11 @@ runner=root/"DubReal53.exe"
 run(csc,"/nologo","/codepage:65001","/platform:x64","/out:"+str(runner),*refs,"/reference:"+str(root/"V15VoiceStudio.exe"),qa/"DubReal53.cs",cwd=src)
 run(runner,"bootstrap",home)
 py=home/"runtime/python.exe"
-run(py,src/"dub/setup_dub.py","--home",home,"--device","cpu",timeout=2400)
+run(py,src/"dub/setup_dub.py","--home",home,"--device","cpu",timeout=3600)
 assert (home/"ready.json").is_file()
 evidence=base/"dub-evidence";evidence.mkdir(exist_ok=True)
 shutil.copyfile(home/"ready.json",evidence/"ready.json")
 # Execute the real model integration script in the installed, isolated runtime.
-run(py,qa/"dub_e2e53.py",home,root,src/"dub",evidence,timeout=2500)
+run(py,"-X","utf8",qa/"dub_e2e53.py",home,root,src/"dub",evidence,timeout=2500)
 
-run(py,qa/"dub_auto53.py",home,root,src/"dub",evidence,timeout=3300)
+run(py,"-X","utf8",qa/"dub_auto53.py",home,root,src/"dub",evidence,timeout=3300)

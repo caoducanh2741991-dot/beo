@@ -22,7 +22,9 @@ for start in (2*sr,15*sr):x[start:start+len(speech)]=speech*.7
 bg=mix-x
 # Both models consume the very same mono mixture presented as stereo, at their
 # respective native sample rate with high-quality resampling.
-stereo=torch.from_numpy(np.stack([mix,mix]))
+pcm,pcm_rate=sf.read(evidence/"project/original_audio.wav",dtype="float32",always_2d=True)
+assert pcm_rate==sr and pcm.shape==(len(mix),2)
+stereo=torch.from_numpy(pcm.T.copy())
 audio=torchaudio.functional.resample(stereo,sr,48000).numpy()
 torch.set_num_threads(min(4,os.cpu_count() or 1))
 t=time.monotonic()
@@ -35,7 +37,7 @@ assert bg2.shape==audio.shape and np.isfinite(bg2).all()
 candidate=torchaudio.functional.resample(torch.from_numpy(bg2).float(),48000,sr).mean(0).numpy()[:len(mix)]
 assert len(candidate)==len(mix)
 # Use the Demucs output from the actual Windows prepare pipeline.
-demucs=decode_audio(str(evidence/"project/background.wav"),sampling_rate=sr)[:len(mix)]
+demucs=sf.read(evidence/"project/background.wav",dtype="float32",always_2d=True)[0].mean(1)
 assert len(demucs)==len(mix)
 # Keep comparable unnormalized listening samples and report residual ASR.
 model=WhisperModel("small",device="cpu",compute_type="int8")
