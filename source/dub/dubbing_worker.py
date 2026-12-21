@@ -2,7 +2,7 @@
 import argparse, base64, hashlib, json, math, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 
-VERSION = "dub53-4"
+VERSION = "dub53-5"
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
@@ -155,10 +155,26 @@ def asr(home, work, lang, device, translate, allow_fallback):
         translated=[]
         if detected=="en":translated=source[:]
         else:
+            previous={}
             for i,(start,end,text) in enumerate(source):
+                # Keep proper names consistent for repeated identical lines.
+                if text in previous:
+                    translated.append((start,end,previous[text]))
+                    continue
                 left=max(0,source[i-1][1] if i else 0,start-.25)
                 right=min(end+.25,source[i+1][0] if i+1<len(source) else len(audio)/16000)
                 clip=audio[round(left*16000):round(right*16000)]
+                # Normalize very slow Japanese narration in a separate
+                # pitch-preserving inference buffer. Never retime the video.
+                if detected=="ja" and len(re.findall(r"[一-鿿ぁ-ヿ]",text))/(end-start)<4:
+                    import tempfile
+                    with tempfile.TemporaryDirectory(dir=work) as temp:
+                        wav=Path(temp)/"asr.wav"
+                        ffmpeg("-ss",str(left),"-t",str(right-left),"-i",work/"speech.wav",
+                               "-af","atempo=1.35","-ac","1","-ar","16000",wav)
+                        clip=decode_audio(str(wav),sampling_rate=16000)
+                        gain=float(np.max(np.abs(clip),initial=0))
+                        if .0001<=gain<.125:clip*=min(100.,.5/gain)
                 # Source-language prompts can cause verbatim copies. Use only
                 # target-language context for CJK, retry without it on script leakage.
                 prompt="The following is a faithful English translation. Names, places and geographical terms are written in standard English." if detected in ("zh","ja","ko") else None
@@ -171,6 +187,7 @@ def asr(home, work, lang, device, translate, allow_fallback):
                         continue
                     break
                 if not en:raise ValueError(f"Chưa dịch được đoạn {i+1}. Hãy nhập SRT Anh.")
+                previous[text]=en
                 translated.append((start,end,en))
                 progress(35+int(28*(i+1)/len(source)),f"Dịch {i+1}/{len(source)}")
         return source,translated,detected

@@ -83,8 +83,22 @@ for lang,config,dur,size in [("zh","cmn_hans_cn",60,"324x576"),("ja","ja_jp",180
     # A silent region far from both spoken blocks must remain digitally silent.
     mid=dur//2;assert np.max(np.abs(w[(mid-2)*24000:(mid+2)*24000]))<1e-5
     model=WhisperModel(str(home/"models/large-v3"),device="cpu",compute_type="int8",local_files_only=True)
-    segs,_=model.transcribe(str(voice),language="en",vad_filter=True,condition_on_previous_text=False)
-    recognized=" ".join(x.text for x in segs);del model
+    # Decode the actual muxed MP4 as well as WAV, one speech window at a
+    # time. VAD concatenation can deduplicate repeated phrases across rests.
+    def audit(path):
+        samples=decode_audio(str(path),sampling_rate=16000)
+        words=[]
+        for a,b,t in tr:
+            segs,_=model.transcribe(samples[round(a*16000):round(b*16000)],language="en",vad_filter=False,condition_on_previous_text=False)
+            heard=" ".join(x.text for x in segs)
+            print("CUE_ASR",path.name,a,heard,flush=True)
+            if similarity(heard,t)<.70:quality_errors.append((lang,path.name,a,heard,t))
+            words.append(heard)
+        return " ".join(words)
+    recognized=audit(voice)
+    mixed_asr=audit(out)
+    if similarity(mixed_asr," ".join(t for a,b,t in tr))<.70:quality_errors.append((lang,"mux",mixed_asr))
+    del model
     output_sim=similarity(recognized," ".join(t for a,b,t in tr))
     print("AUTO_OUTPUT",lang,recognized,output_sim,"prepare",prep,"render",render,flush=True)
     if not output_sim>=.70:quality_errors.append((lang,"output",output_sim))
@@ -100,8 +114,7 @@ for lang,config,dur,size in [("zh","cmn_hans_cn",60,"324x576"),("ja","ja_jp",180
         # the exact PCM that populated the cache and transcribe both outputs.
         assert dub.sha(cached)==dub.sha(repeat)
         model=WhisperModel(str(home/"models/large-v3"),device="cpu",compute_type="int8",local_files_only=True)
-        segs,_=model.transcribe(str(cached),language="en",vad_filter=True,condition_on_previous_text=False)
-        cached_text=" ".join(x.text for x in segs);del model
+        cached_text=audit(cached);del model
         assert similarity(cached_text," ".join(t for a,b,t in tr))>=.70
         assert similarity(cached_text,recognized)>=.80
         decoded=decode_audio(str(cached),sampling_rate=24000)
