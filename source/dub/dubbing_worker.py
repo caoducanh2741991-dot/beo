@@ -1,0 +1,260 @@
+"""BEO 5.3 isolated, offline video dub worker. No network in prepare/mux."""
+import argparse, base64, hashlib, json, math, os, re, shutil, subprocess, sys, time
+from pathlib import Path
+
+VERSION = "dub53-1"
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
+os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
+os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+
+def progress(percent, message):
+    print("V15_ASR\t%d\t%s" % (percent, base64.b64encode(str(message).encode()).decode()), flush=True)
+
+def sha(path):
+    with open(path, "rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+def write(path, data):
+    path = Path(path)
+    temp = path.with_name(path.name + ".pending")
+    temp.write_text(data, encoding="utf-8")
+    os.replace(temp, path)
+
+def ffmpeg(*args):
+    import imageio_ffmpeg
+    exe = imageio_ffmpeg.get_ffmpeg_exe()
+    env = dict(os.environ)
+    cmd = [exe, "-nostdin", "-hide_banner", "-loglevel", "error", "-y", *map(str,args)]
+    p = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", env=env)
+    if p.returncode:
+        raise RuntimeError("FFmpeg: " + p.stderr[-2500:])
+
+def duration_info(path):
+    import av
+    with av.open(str(path)) as f:
+        if not f.streams.video or not f.streams.audio:
+            raise ValueError("Video phải có hình và âm thanh.")
+        v = f.streams.video[0]
+        if v.duration is None or not v.time_base:
+            raise ValueError("Không xác định được thời lượng hình chính xác. Hãy chuyển nguồn sang MP4.")
+        duration = float(v.duration*v.time_base)
+        fps = float(v.average_rate or 25)
+        origin = float((v.start_time or 0)*v.time_base)
+        if not math.isfinite(duration) or not .2 <= duration <= 1800:
+            raise ValueError("Bản đầu hỗ trợ video 0,2 giây – 30 phút.")
+        if abs(origin - (f.start_time or 0)/1e6) > .05:
+            raise ValueError("Mốc bắt đầu hình/âm lệch; cần chuẩn hóa video trước.")
+        return dict(duration=duration, fps=fps, width=v.width,height=v.height,codec=v.codec_context.name, audio=len(f.streams.audio),frames=v.frames)
+
+def extract(input_path, target, track, duration):
+    ffmpeg("-i",input_path,"-map",f"0:a:{track}","-vn","-af",
+           f"aresample=44100:async=1:first_pts=0,apad,atrim=duration={duration:.9f}",
+           "-ar","44100","-ac","2","-c:a","pcm_s16le",target)
+
+def device_choice(choice):
+    import torch
+    if choice=="cpu": return "cpu"
+    if torch.cuda.is_available(): return "cuda"
+    if choice=="gpu": raise RuntimeError("Không tìm thấy CUDA. Chọn Auto hoặc CPU.")
+    return "cpu"
+
+def separate(audio, work, home, method, device, allow_fallback):
+    # Local pinned Demucs checkpoint only. Do not invoke download code at render time.
+    if method=="mute":
+        shutil.copyfile(audio,work/"speech.wav")
+        ffmpeg("-i",audio,"-af","volume=0","-c:a","pcm_s16le",work/"background.wav")
+        return "none", "mute"
+    import torch
+    import torchaudio
+    from demucs.pretrained import get_model
+    from demucs.apply import apply_model
+    model_repo=home/"models"/"demucs"
+    if not (model_repo/"955717e8-8726e21a.th").is_file():
+        raise RuntimeError("Thiếu checkpoint tách giọng. Cài bộ lồng tiếng trước.")
+    checkpoint=model_repo/"955717e8-8726e21a.th"
+    manifest=json.loads((home/"ready.json").read_text(encoding="utf-8"))
+    if sha(checkpoint)!=manifest["files"]["models/demucs/955717e8-8726e21a.th"] or not sha(checkpoint).startswith("8726e21a"):
+        raise RuntimeError("Checkpoint tách giọng không đúng; cài lại.")
+    model=get_model("955717e8",repo=model_repo)
+    model.eval()
+    wav,sr=torchaudio.load(str(audio))
+    if sr!=44100 or wav.shape[0]!=2: raise ValueError("PCM đầu vào không đúng.")
+    # Model inference on bounded overlapping chunks; no simultaneous ASR/TTS.
+    def infer(dev,segment):
+        out=apply_model(model,wav[None],device=dev,shifts=0,split=True,overlap=.25,segment=segment,progress=False)[0].cpu()
+        vocal=model.sources.index("vocals")
+        speech=out[vocal]
+        bg=wav-speech  # mixture-consistent, preserve original sound outside estimated dialogue
+        for v,p in [(speech,"speech.wav"),(bg,"background.wav")]:
+            if not torch.isfinite(v).all() or v.shape!=wav.shape:raise ValueError("Stem không hợp lệ.")
+            # Float WAV avoids independently clipping separated stems.
+            torchaudio.save(str(work/p),v,sr,encoding="PCM_F",bits_per_sample=32)
+    try: infer(device,5.0)
+    except Exception:
+        if not allow_fallback or device=="cpu":raise
+        progress(15,"CUDA tách thoại thất bại; thử CPU.")
+        model.cpu(); torch.cuda.empty_cache();device="cpu";infer(device,5.0)
+    del model,wav
+    if torch.cuda.is_available():torch.cuda.empty_cache()
+    return device,"htdemucs"
+
+def asr(home, work, lang, device, translate, allow_fallback):
+    import torch
+    import numpy as np
+    # On Windows include only the isolated runtime's CUDA DLL folder.
+    dll=Path(torch.__file__).parent/"lib"
+    dll_handle=os.add_dll_directory(str(dll)) if os.name=="nt" and dll.exists() else None
+    if dll.exists():os.environ["PATH"]=str(dll)+os.pathsep+os.environ.get("PATH","")
+    from faster_whisper import WhisperModel
+    from faster_whisper.audio import decode_audio
+    model_dir=home/"models"/"large-v3"
+    if not (model_dir/"model.bin").is_file():raise RuntimeError("Chưa cài Whisper large-v3.")
+    audio=decode_audio(str(work/"speech.wav"),sampling_rate=16000)
+    def run(dev):
+        m=WhisperModel(str(model_dir),device=dev,compute_type="int8_float16" if dev=="cuda" else "int8",local_files_only=True)
+        opts=dict(language=None if lang=="auto" else lang,beam_size=5,vad_filter=True,condition_on_previous_text=False,word_timestamps=False)
+        segs,info=m.transcribe(audio,task="transcribe",**opts)
+        source=[]
+        for s in segs:
+            start=max(0,round(s.start,3))
+            end=min(round(len(audio)/16000,3),round(s.end,3))
+            if source:start=max(start,source[-1][1])
+            text=" ".join(s.text.strip().split())
+            if end-start<.08 or not text:continue
+            # Reject low-confidence nonspeech rather than fabricate speech in long rests.
+            if s.no_speech_prob>.6 and s.avg_logprob< -1:continue
+            source.append((start,end,text))
+        if not source:raise ValueError("Không phát hiện lời nói rõ ràng.")
+        if not translate and info.language!="en":raise ValueError("Chỉ thay giọng yêu cầu nguồn tiếng Anh.")
+        translated=[]
+        if info.language=="en":translated=source[:]
+        else:
+            for i,(start,end,text) in enumerate(source):
+                clip=audio[int(start*16000):int(end*16000)]
+                result,_=m.transcribe(clip,language=info.language,task="translate",beam_size=5,
+                                      vad_filter=False,condition_on_previous_text=False)
+                en=" ".join(" ".join(x.text.strip().split()) for x in result).strip()
+                if not en:raise ValueError(f"Dịch rỗng tại đoạn {i+1}. Hãy nhập SRT Anh.")
+                translated.append((start,end,en))
+                progress(35+int(28*(i+1)/len(source)),f"Dịch {i+1}/{len(source)}")
+        return source,translated,info.language
+    try:return (*run(device),device)
+    except Exception as e:
+        if device!="cuda" or not allow_fallback:raise
+        progress(33,"CUDA nhận dạng thất bại; thử CPU.")
+        # Release traceback (and any CUDA model held by it) before CPU retry.
+        error=str(e)
+    import gc
+    gc.collect()
+    if torch.cuda.is_available():torch.cuda.empty_cache()
+    return (*run("cpu"),"cpu")
+
+def stamp(seconds):
+    ms=round(seconds*1000)
+    return f"{ms//3600000:02}:{ms//60000%60:02}:{ms//1000%60:02},{ms%1000:03}"
+
+def srt(rows):
+    return "".join(f"{i+1}\n{stamp(a)} --> {stamp(b)}\n{t}\n\n" for i,(a,b,t) in enumerate(rows))
+
+def prepare(a):
+    home,work=Path(a.home),Path(a.work)
+    work.mkdir(parents=True,exist_ok=True)
+    source=Path(a.input)
+    info=duration_info(source)
+    if a.track<0 or a.track>=info["audio"]:raise ValueError("Không có track thoại đã chọn.")
+    key=dict(version=VERSION,model_manifest=sha(home/"ready.json"),source_hash=sha(source),track=a.track,language=a.language,mode=a.mode,background=a.background,device=a.device,reference=sha(a.reference) if a.reference else "")
+    manifest=work/"prepared.json"
+    if manifest.is_file() and not a.fresh:
+        old=json.loads(manifest.read_text(encoding="utf-8"))
+        if old.get("key")==key and all((work/n).is_file() and sha(work/n)==h for n,h in old.get("files",{}).items()) and {"speech.wav","background.wav","translated.srt"}<=set(old.get("files",{})):
+            progress(65,"Dùng lại phân tách và bản dịch đã xác minh.")
+            return
+    # Invalid partial stage must never become a cache hit.
+    manifest.unlink(missing_ok=True)
+    progress(5,"Trích âm thanh video...")
+    mix=work/"original_audio.wav"
+    extract(source,mix,a.track,info["duration"])
+    if a.background=="track":
+        # Explicit choice: track N+1 is a separate clean background stereo track.
+        if a.track+1>=info["audio"]:raise ValueError("Không có track nền kế tiếp.")
+        shutil.copyfile(mix,work/"speech.wav")
+        extract(source,work/"background.wav",a.track+1,info["duration"])
+        sep,model="none","separate-track"
+    else:
+        dev=device_choice(a.device) if a.background!="mute" else "cpu"
+        progress(12,"Tách giọng gốc khỏi âm nền...")
+        sep,model=separate(mix,work,home,a.background,dev,a.device=="auto")
+    progress(30,"Nhận diện và dịch lời...")
+    if a.reference:
+        # Caller validates the imported English SRT before render.
+        shutil.copyfile(a.reference,work/"translated.srt")
+        (work/"source.srt").unlink(missing_ok=True)
+        lang,asd="provided","none"
+    else:
+        dev=device_choice(a.device)
+        original,english,lang,asd=asr(home,work,a.language,dev,a.mode!="replace",a.device=="auto")
+        write(work/"source.srt",srt(original))
+        write(work/"translated.srt",srt(english))
+    if sha(source)!=key["source_hash"]:raise RuntimeError("Video nguồn đã thay đổi.")
+    files={n:sha(work/n) for n in ("speech.wav","background.wav","translated.srt","source.srt") if (work/n).is_file()}
+    write(manifest,json.dumps(dict(key=key,info=info,language=lang,separation_device=sep,separation_model=model,asr_device=asd,files=files),ensure_ascii=False,indent=2))
+    progress(65,"Đã chuẩn bị lời Anh; có thể sửa trước khi lồng tiếng.")
+
+def mux(a):
+    import av
+    source,work,voice,out=map(Path,(a.input,a.work,a.voice,a.output))
+    data=json.loads((work/"prepared.json").read_text(encoding="utf-8"))
+    if sha(source)!=data["key"]["source_hash"]:raise ValueError("Video nguồn thay đổi; chuẩn bị lại.")
+    bg=work/"background.wav"
+    if sha(bg)!=data["files"]["background.wav"]:raise ValueError("Âm nền đã bị thay đổi.")
+    info=duration_info(source)
+    dur=info["duration"]
+    if not 0<=a.volume<=1:raise ValueError("Âm nền ngoài giới hạn.")
+    if out.exists():raise ValueError("Không ghi đè video cũ.")
+    partial=out.with_name(out.stem+".partial.mp4")
+    audio=out.with_name(out.stem+".mix.wav")
+    progress(90,"Phối nền và giọng mới...")
+    try:
+        # Sidechain ducking only while voice is present; limiter protects peaks.
+        filt=(f"[0:a]aresample=48000,volume={a.volume:.4f}[bg];"
+              "[1:a]aresample=48000,pan=stereo|c0=c0|c1=c0,asplit=2[v][sc];"
+              "[bg][sc]sidechaincompress=threshold=0.04:ratio=4:attack=30:release=350[duck];"
+              f"[duck][v]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89:latency=1,apad,atrim=duration={dur:.9f}[mix]")
+        ffmpeg("-i",bg,"-i",voice,"-filter_complex",filt,"-map","[mix]","-c:a","pcm_s16le",audio)
+        ffmpeg("-i",source,"-i",audio,"-map","0:v:0","-map","1:a:0","-map_metadata","-1","-map_chapters","-1",
+               "-c:v","copy","-c:a","aac","-b:a","192k","-metadata:s:a:0","language=eng","-movflags","+faststart",partial)
+        new=duration_info(partial)
+        if abs(new["duration"]-dur)>max(.04,1/info["fps"]) or any(new[k]!=info[k] for k in ("width","height","codec")) or new["audio"]!=1:
+            raise RuntimeError("Kiểm tra thời lượng/hình/track đầu ra không đạt.")
+        # Verify frame count when source provides it.
+        if info["frames"] and new["frames"] and info["frames"]!=new["frames"]:raise RuntimeError("Số frame video bị thay đổi.")
+        if sha(source)!=data["key"]["source_hash"]:raise ValueError("Video nguồn thay đổi khi ghép.")
+        os.rename(partial,out)  # Windows fails rather than overwrites
+    finally:
+        partial.unlink(missing_ok=True);audio.unlink(missing_ok=True)
+    progress(100,"Đã xuất video tiếng Anh.")
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("command",choices=["prepare","mux"])
+    p.add_argument("--home",required=True)
+    p.add_argument("--work",required=True)
+    p.add_argument("--input",required=True)
+    p.add_argument("--track",type=int,default=0)
+    p.add_argument("--language",choices=["auto","en","vi","zh","ja","fr","ko","es","de"],default="auto")
+    p.add_argument("--mode",choices=["translate","replace"],default="translate")
+    p.add_argument("--background",choices=["separate","mute","track"],default="separate")
+    p.add_argument("--device",choices=["auto","gpu","cpu"],default="auto")
+    p.add_argument("--reference")
+    p.add_argument("--fresh",action="store_true")
+    p.add_argument("--voice")
+    p.add_argument("--output")
+    p.add_argument("--volume",type=float,default=.8)
+    a=p.parse_args()
+    (prepare if a.command=="prepare" else mux)(a)
+
+if __name__=="__main__":
+    try:main()
+    except Exception as e:
+        progress(0,str(e))
+        raise

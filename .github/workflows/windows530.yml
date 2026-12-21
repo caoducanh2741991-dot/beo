@@ -1,0 +1,220 @@
+name: BEO 5.3 dubbing and regression
+on:
+  push:
+    branches: [lite-5.3-dubbing]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: BEO-Windows-4114
+          run-id: 50569718931
+          github-token: ${{ github.token }}
+          path: baseline414
+      - uses: actions/download-artifact@v4
+        with:
+          name: BEO-Windows-500
+          run-id: 50597626485
+          github-token: ${{ github.token }}
+          path: baseline
+      - uses: actions/download-artifact@v4
+        with:
+          name: BEO-Windows-4113
+          run-id: 50511867032
+          github-token: ${{ github.token }}
+          path: baseline413
+      - uses: actions/download-artifact@v4
+        with:
+          name: BEO-Windows-510
+          run-id: 50605184230
+          github-token: ${{ github.token }}
+          path: baseline510
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@v4
+        with:
+          name: BEO-Windows-520
+          run-id: 50625787626
+          github-token: ${{ github.token }}
+          path: baseline520
+      - name: Build, launch, update and test Kokoro
+        shell: pwsh
+        run: python qa416/windows53.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BEO-Windows-530-candidate
+          path: BEO_Voice_Studio_Lite_5.3_Update.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-evidence-530
+          path: evidence
+          if-no-files-found: ignore
+  speech:
+    needs: windows
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-evidence-530
+          path: evidence
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -q faster-whisper==1.2.1
+      - run: python qa416/transcribe.py
+        env:
+          HF_HUB_DISABLE_XET: '1'
+  gpu_isolation:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python qa416/gpu_real413.py
+  queue:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: BEO-Windows-4113
+          run-id: 50511867032
+          github-token: ${{ github.token }}
+          path: baseline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python qa416/queue414.py
+
+  clone_model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      HF_HUB_DISABLE_XET: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0 torchaudio==2.6.0 torchvision==0.21.0
+      - run: python -m pip install qwen-tts==0.1.1 transformers==4.57.3 faster-whisper==1.2.1 speechbrain==1.0.3
+      - run: python source/test_clone_generation.py
+      - run: python source/test_clone_worker_protocol.py
+      - run: python qa416/clone_ab52.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Clone-model-evidence-530
+          path: clone-evidence
+          if-no-files-found: ignore
+
+  vi_clone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      HF_HUB_DISABLE_XET: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: python -m pip install -c source/vi/constraints-vi.txt -r source/vi/requirements-vi.txt
+      - name: Install pinned SDK
+        run: |
+          python - <<'PY'
+          import json,hashlib,urllib.request,subprocess,sys
+          from pathlib import Path
+          lock=json.loads(Path('source/vi/sdk_lock.json').read_text())
+          wheel=Path(lock['filename'])
+          urllib.request.urlretrieve(lock['url'],wheel)
+          assert hashlib.sha256(wheel.read_bytes()).hexdigest()==lock['sha256']
+          subprocess.run([sys.executable,'-m','pip','install','--no-deps',str(wheel)],check=True)
+          PY
+      - run: python source/vi/test_vi.py
+      - run: python source/vi/setup_vi.py --folder "$RUNNER_TEMP/vi52" --mode cpu --ffmpeg /usr/bin/ffmpeg --fetch-models
+      - run: python source/vi/vi_worker.py --home "$RUNNER_TEMP/vi52" --device cpu --ffmpeg /usr/bin/ffmpeg --warmup
+      - run: python source/vi/vi_worker.py --home "$RUNNER_TEMP/vi52" --device cpu --ffmpeg /usr/bin/ffmpeg --selftest
+
+  dub_model:
+    runs-on: windows-2022
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: BEO-Windows-520
+          run-id: 50625787626
+          github-token: ${{ github.token }}
+          path: baseline520
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python qa416/dub_model53.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Dubbing-evidence-530
+          path: dub-evidence
+          if-no-files-found: ignore
+
+
+  release_candidate:
+    needs: [windows, speech, gpu_isolation, queue, clone_model, vi_clone, dub_model]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: BEO-Windows-530-candidate
+          path: candidate
+      - name: Reverify update manifest and hash
+        run: |
+          python - <<'PY'
+          import hashlib, pathlib, zipfile, xml.etree.ElementTree as ET
+          p=pathlib.Path('candidate/BEO_Voice_Studio_Lite_5.3_Update.zip')
+          with zipfile.ZipFile(p) as z:
+              assert z.testzip() is None
+              m=ET.fromstring(z.read('manifest.xml'))
+              assert m.get('version')=='5.3.0' and len(m)==129
+              assert len(set(f.get('path') for f in m))==129
+              for f in m:
+                  b=z.read('payload/'+f.get('path'))
+                  assert len(b)==int(f.get('size')) and hashlib.sha256(b).hexdigest()==f.get('sha256')
+          print('CANDIDATE_SHA256',hashlib.file_digest(p.open('rb'),'sha256').hexdigest())
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BEO-Windows-530
+          path: candidate/BEO_Voice_Studio_Lite_5.3_Update.zip
+          if-no-files-found: error

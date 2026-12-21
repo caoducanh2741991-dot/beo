@@ -1,0 +1,77 @@
+"""Install only into BEO's new dubbing runtime. Network used only by this command."""
+import argparse, hashlib, json, os, shutil, subprocess, sys, urllib.request, zipfile
+from pathlib import Path
+from dubbing_worker import progress, sha, write
+
+PIP_URL="https://files.pythonhosted.org/packages/c9/bc/b7db44f5f39f9d0494071bddae6880eb645970366d0a200022a1a93d57f5/pip-25.0.1-py3-none-any.whl"
+PIP_SHA="c46efd13b6aa8279f33f2864459c8ce587ea6a1a59ee20de055868d8f7688f7f"
+DEMUCS_URL="https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/955717e8-8726e21a.th"
+ASR_REV="edaa852ec7e145841d8ffdb056a99866b5f0a478"
+
+def download(url,path,expected):
+    path.parent.mkdir(parents=True,exist_ok=True)
+    if path.is_file() and sha(path).startswith(expected):return
+    tmp=path.with_name(path.name+".download")
+    with urllib.request.urlopen(url,timeout=90) as src,tmp.open("wb") as out:
+        shutil.copyfileobj(src,out,1024*1024)
+    if not sha(tmp).startswith(expected):
+        tmp.unlink(missing_ok=True);raise IOError("Sai mã kiểm tra "+path.name)
+    tmp.replace(path)
+
+def pip(*args):
+    env=dict(os.environ,PYTHONNOUSERSITE="1",PIP_DISABLE_PIP_VERSION_CHECK="1")
+    with subprocess.Popen([sys.executable,"-m","pip","install",*args],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf-8",errors="replace",env=env) as p:
+        tail=[]
+        for line in p.stdout:
+            if line.strip():
+                tail=(tail+[line.strip()])[-25:]
+                progress(15,line.strip()[:190])
+        if p.wait():raise RuntimeError("Chưa cài được thư viện:\n"+"\n".join(tail))
+
+def install_models(home):
+    os.environ.pop("HF_HUB_OFFLINE",None);os.environ.pop("TRANSFORMERS_OFFLINE",None)
+    os.environ["HF_HUB_DISABLE_XET"]="1"
+    from huggingface_hub import snapshot_download
+    progress(50,"Tải model Whisper đa ngôn ngữ (vài GB)...")
+    snapshot_download("Systran/faster-whisper-large-v3",revision=ASR_REV,local_dir=home/"models/large-v3",
+                      allow_patterns=["model.bin","config.json","tokenizer.json","preprocessor_config.json","vocabulary.*"])
+    progress(85,"Tải model tách thoại thử nghiệm Demucs...")
+    checkpoint=home/"models/demucs/955717e8-8726e21a.th"
+    # The upstream filename includes the published SHA256 prefix; keep the full
+    # hash of the installed bytes in the local manifest.
+    download(DEMUCS_URL,checkpoint,"8726e21a")
+    return checkpoint
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--home",required=True)
+    p.add_argument("--device",choices=["cpu","gpu"],default="gpu")
+    p.add_argument("--models-only",action="store_true",help="CI with dependencies already installed")
+    args=p.parse_args();home=Path(args.home)
+    home.mkdir(parents=True,exist_ok=True);ready=home/"ready.json";ready.unlink(missing_ok=True)
+    if not args.models_only:
+        runtime=home/"runtime"
+        if Path(sys.executable).resolve().parent!=runtime.resolve():raise RuntimeError("Không cho phép sửa runtime ngoài module lồng tiếng.")
+        existing=sum(x.stat().st_size for x in home.rglob("*") if x.is_file())
+        if shutil.disk_usage(home).free<max(2*1024**3,13*1024**3-existing):raise IOError("Cần thêm dung lượng trống (bộ model và CUDA tải vài GB).")
+        archive=home/"downloads/pip.whl";download(PIP_URL,archive,PIP_SHA)
+        site=runtime/"Lib/site-packages";site.mkdir(parents=True,exist_ok=True)
+        with zipfile.ZipFile(archive) as z:z.extractall(site)
+        os.environ["PIP_CACHE_DIR"]=str(home/"downloads/pip-cache")
+        index="https://download.pytorch.org/whl/"+("cu124" if args.device=="gpu" else "cpu")
+        pip("--upgrade","--only-binary=:all:","torch==2.5.1"+("+cu124" if args.device=="gpu" else "+cpu"),"torchaudio==2.5.1"+("+cu124" if args.device=="gpu" else "+cpu"),"--index-url",index,"--extra-index-url","https://pypi.org/simple")
+        pip("--upgrade","numpy==1.26.4","faster-whisper==1.1.1","ctranslate2==4.6.0","demucs==4.0.1","imageio-ffmpeg==0.6.0","setuptools==75.8.2")
+    checkpoint=install_models(home)
+    import gc,torch,imageio_ffmpeg
+    from demucs.pretrained import get_model
+    from faster_whisper import WhisperModel
+    m=get_model("955717e8",repo=checkpoint.parent);del m;gc.collect()
+    m=WhisperModel(str(home/"models/large-v3"),device="cpu",compute_type="int8",local_files_only=True);del m;gc.collect()
+    if not Path(imageio_ffmpeg.get_ffmpeg_exe()).is_file():raise IOError("Thiếu FFmpeg.")
+    files={str(f.relative_to(home)).replace(os.sep,"/"):sha(f) for f in [checkpoint,*[p for p in (home/"models/large-v3").iterdir() if p.is_file()]]}
+    write(ready,json.dumps(dict(version="dub53-1",files=files,cuda_available=torch.cuda.is_available(),install_device=args.device),indent=2))
+    progress(100,"Đã cài và nạp thử model. Có thể chạy offline.")
+if __name__=="__main__":
+    try:main()
+    except Exception as e:
+        progress(0,str(e));raise

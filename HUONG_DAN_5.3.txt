@@ -1,0 +1,16 @@
+BÉO VOICE STUDIO LITE 5.3 — AUTO DUBBING (DEVELOPMENT, CHƯA PHÁT HÀNH)
+
+Lồng tiếng video: cài bộ riêng trong Thiết lập (lần đầu cần mạng, nhiều GB; dùng CPU nếu GPU không tương thích). Chọn Thêm video/giọng/nguồn, Dịch & duyệt hoặc LỒNG TIẾNG. Mặc định một giọng Kokoro US; chọn track thoại, âm nền AI, tắt âm gốc hoặc track nền kế tiếp nếu thật sự tách rời. Nhập SRT Anh để bỏ bước nhận dạng/dịch. Video giới hạn 30 phút, không Lip Sync. Xử lý offline sau cài. Có thể còn giọng gốc hoặc mất một phần hiệu ứng; phải nghe lại. Nếu lời dài hơn mốc, báo đoạn lỗi; sửa SRT, chạy lại; không cắt lời, không đè nguồn. Xuất folder BEO cạnh video, SRT/WAV/MP4 và báo cáo. Tạo mới không cache WAV áp dụng cho giọng; Xóa cache/dịch lại áp dụng cho toàn bộ project. Bản này không đổi engine/model/runtime tạo voice cũ. Chỉ dùng video và giọng có quyền.
+
+BÉO Voice Studio Lite 5.2 — nâng cấp quy trình Clone giọng (bản dự kiến)
+Chỉ dùng ZIP cập nhật từ pipeline đã qua toàn bộ kiểm thử. Không dùng EXE gốc trong repo.
+- Giữ nguyên engine Kokoro/Libri/Piper/VOICEVOX, gói GPU/CPU, WAV, cache, queue, model và thư viện riêng.
+- Qwen 0.6B Base: mặc định cho giọng MỚI là âm thanh + lời mẫu chính xác (ICL). Chế độ chỉ âm sắc dùng embedding, không cần lời mẫu. Giọng cũ giữ chế độ cũ.
+- Chatterbox Nano và VieNeu v3 Turbo: giữ model và cài đặt; dùng kiểm tra mẫu và nghe thử mới. VieNeu vẫn dùng cơ chế xử lý mẫu của SDK.
+- Chọn đoạn rõ, không nhạc nền, một người; 10–15 giây tiếng Anh, 6–8 giây tiếng Việt.
+- Kiểm tra mức tín hiệu, khoảng yên và cảnh báo đỉnh nguồn; đây chỉ là kiểm tra tín hiệu, không phải đo giọng nói/nhạc hay chứng nhận chất lượng. Không tự khử nhiễu, đổi EQ hoặc cắt âm tiết.
+- Nhập chính xác lời trong đoạn (Qwen ưu tiên độ giống). Xác nhận quyền sử dụng. TẠO THỬ · SO SÁNH GIỌNG: cùng lời mới, tốc độ 1x và không dùng cache. Qwen có lời mẫu tạo hai kết quả để nghe, lần lượt từng model worker; không chạy GPU đồng thời.
+- Nếu thích bản chỉ âm sắc, đổi chế độ trước khi lưu. Nếu muốn thử lại giọng đã có, chọn "Tạo phiên bản mới từ mẫu", lưu ID mới, không sửa giọng cũ.
+- Không bao gồm runtime/weights clone. Nếu chưa cài Qwen/Chatterbox cần gói AI tạo voice offline đã có tương thích; VieNeu cài qua Thiết lập. Không tải model khi render.
+- Sự giống giọng không thể bảo đảm bằng điểm % tự động. Kết quả CI CPU mẫu công khai khác giọng người dùng; không thay thế kiểm thử RTX 2070.
+

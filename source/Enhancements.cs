@@ -22,6 +22,7 @@ public partial class MainForm {
  void LoadEnhancements(){
   var toolsPage=new TabPage("  Công cụ & thiết lập  "){BackColor=Color.White,Padding=new Padding(18)};tabs.TabPages.Add(toolsPage);
   FlowLayoutPanel right;BuildPreferences(toolsPage,out right);
+  var dubSetup=Btn("Cài bộ lồng tiếng video",async(s,e)=>await SetupDubbing53());right.Controls.Add(dubSetup);extraControls.Add(dubSetup);
   right.Controls.Add(Btn("So sánh 3–5 giọng",(s,e)=>CompareVoices()));
   right.Controls.Add(Btn("Nghe thử có / không hơi thở",(s,e)=>BreathPreview()));
   right.Controls.Add(Btn("Kiểm tra kịch bản",(s,e)=>InspectScript()));

@@ -1,3 +1,6 @@
+# BÉO Voice Studio Lite 5.3 — Auto Dubbing (development; NOT released)
+Based on verified 5.2 e3c76c8b8532174745b7331868d2c71f3a5c22d0. Optional isolated video dubbing runtime; no model/runtime changes for the existing studio. Demucs is the first separation candidate, not a proven winner; compare speech-specific models before promoting to stable. Whisper large-v3 translates multilingual speech, Kokoro renders one narrator with actual cue budgets and <=1.15x atempo, and FFmpeg copy-muxes the source video. See HUONG_DAN_5.3.txt. Do not release until Windows, original regressions and new real dubbing tests pass; check model licenses and model hash pins; RTX 2070 physical validation remains unavailable on hosted runner.
+
 # BÉO Voice Studio Lite 5.2 — clone quality (development)
 This branch is based on the exact released 5.1 commit bf80fb831eea16087005a9a5f8e6132e6e7a8687. The new clone workflow reviews reference signal/quiet gaps and source true peak, defaults new Qwen profiles to exact-transcript conditioning, supports explicit embedding-only mode, and auditions both modes sequentially using the same new sentence at 1x without persistent WAV cache. User profiles may be duplicated rather than overwritten. VieNeu and Chatterbox keep their previous models. All reference processing remains offline.
 No claim of improved speaker similarity until listening and model checks are completed. The Qwen A/B CPU evaluation uses the official public model-card reference, independent ECAPA cosine and tiny.en ASR. The VieNeu CPU check exercises the pinned SDK's real offline selftest. No physical RTX 2070 is available in hosted CI.
@@ -39,3 +42,4 @@ Nền tảng 5.0 (commit c692f50766be61adfed95e8297b5a1f051647b92).
 Cân âm lượng EBU R128 dùng chế độ loudnorm tuyến tính của FFmpeg đi kèm (không cần bộ lọc ebur128/alimiter bổ sung), áp gain PCM theo khối khi có đủ khoảng peak/LRA, xác minh LUFS/true peak ở 192 kHz và số sample trước khi xuất; nếu không đạt, dùng nguyên đường loudnorm 2 lượt 5.0. Giữ số sample, tần số, timecode, tất cả nguồn giọng và dữ liệu người dùng.
 Không thay đổi giao diện hay chạy nhiều model GPU song song. Tối ưu hàng đợi song song hậu kỳ cần một vòng kiểm thử độc lập, chưa triển khai.
 Biên dịch bằng source/BUILD_APP_510.cmd. Windows CI đối chứng với ZIP 5.0 đã phát hành, đo cả Logan SRT không cache và cùng PCM trước/sau.
+

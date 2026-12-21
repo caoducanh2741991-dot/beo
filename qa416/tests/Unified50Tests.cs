@@ -6,7 +6,7 @@ public static class Unified50Tests {
  [STAThread]static int Main(){
   Application.EnableVisualStyles();int result=1;using(var form=new MainForm()) {
    form.Shown+=async(s,e)=>{try{
-    var tabs=(TabControl)F(form,"tabs");Check(tabs.TabCount==6&&tabs.TabPages[0]==F(form,"batchPage"),"one native voice workspace");tabs.SelectedIndex=0;
+    var tabs=(TabControl)F(form,"tabs");Check(tabs.TabCount==7&&tabs.TabPages[0]==F(form,"batchPage"),"one native voice workspace");tabs.SelectedIndex=0;
     var grid=(DataGridView)F(form,"jobGrid");var script=(DataGridView)F(form,"grid");var jobs=(List<BatchJob>)F(form,"jobs");
     var temp=Path.Combine(Path.GetTempPath(),"Beo50_"+Guid.NewGuid());Directory.CreateDirectory(temp);
     var draft=Path.Combine(temp,"draft.txt");File.WriteAllText(draft,"A distinct restored draft remains untouched.");Call(form,"LoadFile",draft);
@@ -49,3 +49,4 @@ public static class Unified50Tests {
   }return result;
  }
 }
+
