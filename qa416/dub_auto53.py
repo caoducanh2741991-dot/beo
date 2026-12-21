@@ -93,7 +93,30 @@ for lang,config,dur,size in [("zh","cmn_hans_cn",60,"324x576"),("ja","ja_jp",180
         assert "NEW" in (d/"voice-timing.txt").read_text(encoding="utf-8")
         repeat=d/"repeat.wav";run(root/"DubReal53.exe","render",root,project,repeat,"cache")
         assert "CACHE" in (d/"voice-timing.txt").read_text(encoding="utf-8") and "NEW" not in (d/"voice-timing.txt").read_text(encoding="utf-8")
-        assert dub.sha(cached)==dub.sha(repeat)==dub.sha(voice)
+        # Independent generation is stochastic. Verify bit equality against
+        # the exact PCM that populated the cache and transcribe both outputs.
+        assert dub.sha(cached)==dub.sha(repeat)
+        model=WhisperModel(str(home/"models/large-v3"),device="cpu",compute_type="int8",local_files_only=True)
+        segs,_=model.transcribe(str(cached),language="en",vad_filter=True,condition_on_previous_text=False)
+        cached_text=" ".join(x.text for x in segs);del model
+        assert similarity(cached_text," ".join(t for a,b,t in tr))>=.70
+        assert similarity(cached_text,recognized)>=.80
+        decoded=decode_audio(str(cached),sampling_rate=24000)
+        assert len(decoded)==len(w)
+        last=0
+        for a,b,t in tr:
+            left,right=round(a*24000),round(b*24000)
+            for pcm in (w,decoded):
+                assert not np.any(pcm[last:left])
+                assert np.any(np.abs(pcm[left:right])>.003)
+            last=right
+        assert not np.any(w[last:]) and not np.any(decoded[last:])
+        # Force another fresh render with cache present: no reads or writes.
+        cache=project/"cue-cache"
+        def snapshot():return {p.name:(dub.sha(p),p.stat().st_mtime_ns) for p in cache.glob("*.wav")}
+        prior=snapshot();assert prior
+        run(root/"DubReal53.exe","render",root,project,d/"fresh-again.wav")
+        assert prior==snapshot() and "CACHE" not in (d/"voice-timing.txt").read_text(encoding="utf-8")
         run(*cmd,"--fresh");assert (project/"prepared.json").stat().st_mtime_ns!=stamp
 # All-silence input should fail visibly, not create a prepared cache or output.
 d=evidence/"silence";d.mkdir()

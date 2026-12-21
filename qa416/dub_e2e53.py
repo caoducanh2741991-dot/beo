@@ -47,7 +47,9 @@ import re
 for track in (orig,en):
     anchors=[float(v.replace(",",".")) for v in re.findall(r"00:00:(\d{2},\d{3}) -->",track)]
     assert len(anchors)==2 and all(abs(a-b)<.9 for a,b in zip(anchors,[2,15])),anchors
-assert "tết" in orig.lower() or "năm mới" in orig.lower(),orig
+for cue in orig.strip().split("\n\n"):
+    assert "tết" in cue.lower() or "năm mới" in cue.lower(),orig
+    assert "subscribe" not in cue.lower() and "đăng ký" not in cue.lower(),orig
 assert any(k in en.lower() for k in ("new year","tet","new year's")),en
 assert any(k in en.lower() for k in ("hope","wish","expect")),en
 # Compare residual projection of known source speech in estimated background.

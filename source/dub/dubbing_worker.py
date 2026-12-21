@@ -115,17 +115,20 @@ def asr(home, work, lang, device, translate, allow_fallback):
         # Keep time in the original PCM coordinate system. Concatenating VAD
         # chunks before ASR can place the next line in the preceding silence.
         from faster_whisper.vad import get_speech_timestamps, VadOptions
-        windows=get_speech_timestamps(audio,VadOptions(min_silence_duration_ms=1000,speech_pad_ms=240))
+        windows=get_speech_timestamps(audio,VadOptions(min_silence_duration_ms=1000,speech_pad_ms=480))
         source=[]
         detected=None if lang=="auto" else lang
         for window in windows:
             first,last=window["start"],window["end"]
-            segs,info=m.transcribe(audio[first:last],task="transcribe",language=detected,
+            # Keep generous speech context for the recognizer, even when the
+            # VAD boundary is late. Limit timestamps to the speech window.
+            context=max(0,first-4800)
+            segs,info=m.transcribe(audio[context:last+4800],task="transcribe",language=detected,
                 beam_size=5,vad_filter=False,condition_on_previous_text=False,word_timestamps=False)
             kept=[]
             for seg in segs:
-                start=max(first/16000,first/16000+seg.start)
-                end=min(last/16000,first/16000+seg.end)
+                start=max(first/16000,context/16000+seg.start)
+                end=min(last/16000,context/16000+seg.end)
                 text=" ".join(seg.text.strip().split())
                 if not text or end-start<.08 or (seg.no_speech_prob>.6 and seg.avg_logprob< -1):continue
                 kept.append((start,end,text))
@@ -146,7 +149,9 @@ def asr(home, work, lang, device, translate, allow_fallback):
         if detected=="en":translated=source[:]
         else:
             for i,(start,end,text) in enumerate(source):
-                clip=audio[int(start*16000):int(end*16000)]
+                left=max(0,source[i-1][1] if i else 0,start-.25)
+                right=min(end+.25,source[i+1][0] if i+1<len(source) else len(audio)/16000)
+                clip=audio[round(left*16000):round(right*16000)]
                 result,_=m.transcribe(clip,language=detected,task="translate",beam_size=5,
                                       vad_filter=False,condition_on_previous_text=False)
                 en=" ".join(" ".join(x.text.strip().split()) for x in result).strip()
