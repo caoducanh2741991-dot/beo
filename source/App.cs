@@ -16,8 +16,8 @@ using System.Reflection;
 [assembly: AssemblyTitle("BÉO Voice Studio")]
 [assembly: AssemblyProduct("BÉO Voice Studio")]
 [assembly: AssemblyDescription("BÉO Voice Studio Lite · Offline TTS and source-preserving batch rendering")]
-[assembly: AssemblyVersion("5.3.0.0")]
-[assembly: AssemblyFileVersion("5.3.0.0")]
+[assembly: AssemblyVersion("5.3.1.0")]
+[assembly: AssemblyFileVersion("5.3.1.0")]
 namespace V15Voice {
 public class VoiceItem {
  public int Id; public string Name,Key; public override string ToString(){return Name;}
@@ -40,7 +40,7 @@ public partial class MainForm:Form {
   if(File.Exists(Path.Combine(stateDir,"favorites.txt")))favorites=new HashSet<string>(File.ReadAllLines(Path.Combine(stateDir,"favorites.txt")));
   catalog=new VoiceCatalog(Path.Combine(root,"voice_profiles.tsv"),Path.Combine(stateDir,"voice_notes.tsv"));
   Mix417.Load(catalog,root,stateDir);Intl418.Add(catalog,root);Narration419.Load(catalog,stateDir);foreach(var own in UserVoices.Load(stateDir))catalog.Add(own);VietnameseVoices.Add(catalog);CommunityVoices.Add(catalog);
-  Text="BÉO Voice Studio Lite · Offline 5.3"+(Program.SafeMode?" · Chế độ an toàn (phiên tạm)":"");MinimumSize=new Size(1100,740);Size=new Size(1440,960);StartPosition=FormStartPosition.CenterScreen;Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(244,247,251);LoadStudioIcon();
+  Text="BÉO Voice Studio Lite · Offline 5.3.1"+(Program.SafeMode?" · Chế độ an toàn (phiên tạm)":"");MinimumSize=new Size(1100,740);Size=new Size(1440,960);StartPosition=FormStartPosition.CenterScreen;Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(244,247,251);LoadStudioIcon();
   var shell=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=3,ColumnCount=1,Padding=new Padding(12)};
   shell.RowStyles.Add(new RowStyle(SizeType.Absolute,132));shell.RowStyles.Add(new RowStyle(SizeType.Percent,100));shell.RowStyles.Add(new RowStyle(SizeType.Absolute,74));Controls.Add(shell);shell.Name="appShell";
   BuildBeoHeader(shell);

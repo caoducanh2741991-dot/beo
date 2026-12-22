@@ -12,7 +12,7 @@ namespace V15Voice {public partial class MainForm {
  TabPage dubPage53;FlowLayoutPanel dubActions53,dubOptions53;
  DataGridView dubJobs53=new DataGridView();TextBox dubText53=new TextBox(),dubOriginal53=new TextBox();
  Label dubStatus53=new Label();ComboBox dubVoice53=new ComboBox(),dubLang53=new ComboBox(),dubMode53=new ComboBox(),dubBg53=new ComboBox();
- NumericUpDown dubVolume53=new NumericUpDown(),dubTrack53=new NumericUpDown();CheckBox dubFresh53=new CheckBox();
+ NumericUpDown dubVolume53=new NumericUpDown(),dubTrack53=new NumericUpDown();CheckBox dubFresh53=new CheckBox(),dubFit531=new CheckBox();
  readonly List<DubJob53> dubQueue53=new List<DubJob53>();DubJob53 dubEditing53;
  volatile bool dubCancel53;bool dubLoading53;string dubHome53{get{return Path.Combine(stateDir,"dubbing");}}
  string DubScript53(string name){return Path.Combine(root,"source","dub",name);}
@@ -40,6 +40,7 @@ namespace V15Voice {public partial class MainForm {
   dubTrack53.Minimum=1;dubTrack53.Maximum=16;dubTrack53.Value=1;dubTrack53.Width=48;
   dubOptions53.Controls.Add(new Label{Text="Nền %",AutoSize=true,Margin=new Padding(7,8,3,0)});dubOptions53.Controls.Add(dubVolume53);
   dubOptions53.Controls.Add(new Label{Text="Track thoại",AutoSize=true,Margin=new Padding(7,8,3,0)});dubOptions53.Controls.Add(dubTrack53);
+  dubFit531.Text="Tự căn lời · gộp câu ngắn, tận dụng khoảng nghỉ";dubFit531.AutoSize=true;dubFit531.Checked=true;dubOptions53.Controls.Add(dubFit531);
   dubFresh53.Text="Tạo mới · không cache WAV";dubFresh53.AutoSize=true;dubOptions53.Controls.Add(dubFresh53);layout.Controls.Add(dubOptions53,0,1);
   var split=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=1,ColumnCount=2};split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,45));split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,55));
   dubJobs53.Dock=DockStyle.Fill;dubJobs53.ReadOnly=true;dubJobs53.AllowUserToAddRows=false;dubJobs53.AllowUserToDeleteRows=false;dubJobs53.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill;dubJobs53.MultiSelect=false;dubJobs53.SelectionMode=DataGridViewSelectionMode.FullRowSelect;dubJobs53.RowHeadersVisible=false;dubJobs53.Columns.Add("file","Video");dubJobs53.Columns.Add("state","Trạng thái");dubJobs53.Columns[0].FillWeight=70;dubJobs53.Columns[1].FillWeight=30;
@@ -60,7 +61,7 @@ namespace V15Voice {public partial class MainForm {
   dubActions53.Controls.Add(Btn("Chạy hàng đợi",async(s,e)=>await RunDub53(true,true)));
   dubActions53.Controls.Add(Btn("Xóa cache / dịch lại",(s,e)=>{if(dubEditing53!=null){dubEditing53.PrepareKey="";dubEditing53.Reference="";dubEditing53.State="Chờ";try{File.Delete(Path.Combine(dubEditing53.Folder,"prepared.json"));File.Delete(Path.Combine(dubEditing53.Folder,"draft.srt"));var c=Path.Combine(dubEditing53.Folder,"cue-cache");if(Directory.Exists(c))Directory.Delete(c,true);}catch(Exception x){DubError53(x);return;}dubText53.Clear();RefreshDub53();SaveDub53();}}));
   dubActions53.Controls.Add(Btn("Mở kết quả",(s,e)=>{if(dubEditing53!=null)OpenResult(dubEditing53.Output);}));
-  dubActions53.Controls.Add(Btn("Báo cáo",(s,e)=>{if(dubEditing53!=null){string f=Path.Combine(dubEditing53.Folder,"dub-error.txt");if(!File.Exists(f))f=Path.Combine(dubEditing53.Folder,"voice-timing.txt");OpenResult(f);}}));
+  dubActions53.Controls.Add(Btn("Báo cáo",(s,e)=>{if(dubEditing53!=null){string f=Path.Combine(dubEditing53.Folder,"dub-error.txt");if(!File.Exists(f))f=Path.Combine(dubEditing53.Folder,"voice-timing.txt");if(!File.Exists(f))f=Path.Combine(dubHome53,"errors.log");OpenResult(f);}}));
   layout.Controls.Add(dubActions53,0,3);dubStatus53.Dock=DockStyle.Fill;dubStatus53.AutoEllipsis=true;dubStatus53.Text="Cài bộ lồng tiếng một lần. Sau đó offline; một giọng đọc, không lip sync.";layout.Controls.Add(dubStatus53,0,4);
   dubPage53.AllowDrop=true;dubPage53.DragEnter+=(s,e)=>{if(!busy&&e.Data.GetDataPresent(DataFormats.FileDrop))e.Effect=DragDropEffects.Copy;};dubPage53.DragDrop+=(s,e)=>{if(!busy)AddDubFiles53((string[])e.Data.GetData(DataFormats.FileDrop));};
   RestoreDub53();FormClosing+=(s,e)=>{if(busy){dubCancel53=true;}else{SaveDubDraft53();SaveDub53();}};
@@ -86,13 +87,13 @@ namespace V15Voice {public partial class MainForm {
  async Task SetupDubbing53(){if(busy)return;dubCancel53=false;string home=dubHome53;
   try{SetBusy(true);StopBackgroundWarm();string install=SelectedDevice()=="cpu"?"cpu":"gpu";await Task.Run(()=>{KokoroSession.Reset();VoicevoxHost.Stop();Dubbing53.Bootstrap(home,()=>dubCancel53,DubNotify53);});
    if(dubCancel53)throw new OperationCanceledException();await DubWorker53("setup_dub.py","--home "+KokoroEngine.Q(home)+" --device "+install);dubStatus53.Text=status.Text="Đã cài bộ lồng tiếng.";
-  }catch(OperationCanceledException){dubStatus53.Text=status.Text="Đã dừng cài.";}catch(Exception e){DubError53(e);}finally{SetBusy(false);}
+  }catch(OperationCanceledException){dubStatus53.Text=status.Text="Đã dừng cài.";}catch(Exception e){DubError53(e);MessageBox.Show(this,e.Message,"Cài bộ lồng tiếng",MessageBoxButtons.OK,MessageBoxIcon.Error);}finally{SetBusy(false);}
  }
  async Task DubWorker53(string script,string args){if(dubCancel53)throw new OperationCanceledException();using(var worker=new SubtitleProcess()){subtitleProcess=worker;try{await Task.Run(()=>worker.Run(Dubbing53.Python(dubHome53),DubScript53(script),args,DubNotify53));}finally{subtitleProcess=null;}}}
  async Task RunDub53(bool export,bool all){if(busy)return;SaveDubDraft53();if(dubEditing53==null){dubStatus53.Text="Thêm video trước.";return;}if(!Dubbing53.Ready(dubHome53)){dubStatus53.Text="Cài bộ lồng tiếng trước.";return;}
   var vp=dubVoice53.SelectedItem as VoiceProfile;if(vp==null){dubStatus53.Text="Chọn giọng Kokoro trước.";return;}
   var chosen=all?dubQueue53.Where(j=>j.State!="Xong").ToList():new List<DubJob53>{dubEditing53};if(chosen.Count==0){dubStatus53.Text="Hàng đợi đã xong.";return;}
-  string lang=new[]{"auto","vi","zh","ja","en","fr","ko","es","de"}[dubLang53.SelectedIndex],bg=new[]{"separate","mute","track"}[dubBg53.SelectedIndex],m=dubMode53.SelectedIndex==0?"translate":"replace",dev=SelectedDevice();int track=(int)dubTrack53.Value-1;double volume=(double)dubVolume53.Value/100;bool fresh=dubFresh53.Checked;
+  string lang=new[]{"auto","vi","zh","ja","en","fr","ko","es","de"}[dubLang53.SelectedIndex],bg=new[]{"separate","mute","track"}[dubBg53.SelectedIndex],m=dubMode53.SelectedIndex==0?"translate":"replace",dev=SelectedDevice();int track=(int)dubTrack53.Value-1;double volume=(double)dubVolume53.Value/100;bool fresh=dubFresh53.Checked,fit=dubFit531.Checked;
   dubCancel53=false;SetBusy(true);StopBackgroundWarm();if(player!=null)player.Stop();
   try{foreach(var j in chosen){if(dubCancel53)break;j.State="Đang chạy";j.Error="";RefreshDub53();SaveDub53();
    try{
@@ -106,12 +107,15 @@ namespace V15Voice {public partial class MainForm {
     string after=File.ReadAllText(manifest);if(before!=after||j.PrepareKey!=key||!File.Exists(draft)){if(File.Exists(draft))File.Copy(draft,Path.Combine(j.Folder,"draft_backup_"+Guid.NewGuid().ToString("N")+".srt"));File.Copy(translated,draft,true);}
     j.PrepareKey=key;var info=Dubbing53.LoadPrepared(j.Folder);j.State="Đã dịch";SaveDub53();
     if(export){
-     var cues=Dubbing53.ReadSrt(File.ReadAllText(draft),info.info.duration);
+     string edited=File.ReadAllText(draft);
+     bool autoText=info.language=="zh"&&String.IsNullOrEmpty(j.Reference)&&edited.Replace("\r","")==File.ReadAllText(translated).Replace("\r","");
+     var cues=Dubbing53.Plan(Dubbing53.ReadSrt(edited,info.info.duration),fit);
      string tag=DateTime.Now.ToString("yyyyMMdd_HHmmss")+"_"+Guid.NewGuid().ToString("N").Substring(0,6);
      string output=Path.Combine(j.Folder,"English_"+tag+".mp4"),voice=Path.ChangeExtension(output,".wav");
-     string srt=Path.ChangeExtension(output,".srt");File.WriteAllText(srt,Scripts.ToSrt(cues),new UTF8Encoding(false));
-     active=EngineFor(vp,true);var engine=active;try{await Task.Run(()=>Dubbing53.Render(cues,info.info.duration,engine,voice,Path.Combine(j.Folder,"cue-cache"),fresh,DubNotify53));}
+     string srt=Path.ChangeExtension(output,".srt");
+     active=EngineFor(vp,true);var engine=active;try{await Task.Run(()=>Dubbing53.Render(cues,info.info.duration,engine,voice,Path.Combine(j.Folder,"cue-cache"),fresh,DubNotify53,fit,autoText));}
      finally{engine.Dispose();active=null;KokoroSession.Reset();}
+     File.WriteAllText(srt,Scripts.ToSrt(cues),new UTF8Encoding(false));
      if(dubCancel53)throw new OperationCanceledException();
      await DubWorker53("dubbing_worker.py","mux"+common+" --voice "+KokoroEngine.Q(voice)+" --output "+KokoroEngine.Q(output)+" --volume "+volume.ToString("F3",CultureInfo.InvariantCulture));
      if(!File.Exists(output))throw new IOException("Chưa có video sau khi ghép.");j.Output=output;j.State="Xong";File.Delete(Path.Combine(j.Folder,"dub-error.txt"));

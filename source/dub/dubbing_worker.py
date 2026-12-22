@@ -2,7 +2,7 @@
 import argparse, base64, hashlib, json, math, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 
-VERSION = "dub53-6"
+VERSION = "dub531-1"
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
@@ -114,6 +114,46 @@ def refine_japanese(native, english):
         english = re.sub(r"\b(don't|doesn't|do not|does not) need\b", r"\1 necessarily need", english, flags=re.I)
     return english
 
+def zh_groups(rows):
+    # Share translation context across rapid adjacent fragments only.
+    groups=[]
+    for a,b,t in rows:
+        if groups:
+            x,y,prev=groups[-1]
+            if a-y<=.12 and b-x<=6.5 and (y-x<3 or b-a<1.5) and len(prev)+len(t)<95:
+                groups[-1]=(x,b,prev+" "+t)
+                continue
+        groups.append((a,b,t))
+    return groups
+
+def usable_english(src,en):
+    if not re.search("[a-zA-Z]",en) or re.search(r"[一-鿿ぁ-ヿ가-힣]",en):return False
+    if re.search(r"geographical terms are written|following is a faithful English translation",en,re.I):return False
+    if re.search(r"thank(s| you) for watching|end of (this|the) video|subscribe to|comments? section|please like and",en,re.I) and not re.search("感谢|谢谢|观看|视频|订阅|关注|评论|留言|点赞",src):return False
+    if re.search(r"\b(.{9,}?)\s+\1\s+\1\b",en,re.I):return False
+    return True
+
+def translate_zh(m,clip,text,seconds):
+    budget=max(3,round(seconds*3.1))
+    candidates=[]
+    for beam,penalty in [(5,1.0),(3,.65),(1,.45)]:
+        segments,_=m.transcribe(clip,language="zh",task="translate",
+            beam_size=beam,length_penalty=penalty,temperature=0.0,
+            condition_on_previous_text=False,vad_filter=False)
+        en=" ".join(" ".join(x.text.split()) for x in segments).strip()
+        if not usable_english(text,en):continue
+        words=len(en.split())
+        if not candidates and words<=budget:return en
+        if candidates:
+            base=candidates[0]
+            # Keep key facts, polarity and content words across shorter alternatives.
+            facts=lambda v:re.findall(r"\d+(?:[.,]\d+)*|\b(?:never|no|not|without|one|two|three|four|five|six|seven|eight|nine|ten)\b|n't\b",v.lower())
+            key=lambda v:set(re.findall(r"[a-z]{4,}",v.lower()))
+            if facts(base)!=facts(en) or len(key(en)&key(base))<.65*len(key(base)):continue
+        candidates.append(en)
+        if words<=budget:break
+    return min(candidates,key=lambda v:len(v.split()),default="")
+
 def asr(home, work, lang, device, translate, allow_fallback):
     import torch
     import numpy as np
@@ -159,7 +199,7 @@ def asr(home, work, lang, device, translate, allow_fallback):
             detected=info.language
             # Translate one complete short utterance, preserving its outer
             # boundaries, so fragments do not lose their sentence context.
-            if last-first<=20*16000:
+            if last-first<=(7 if detected=="zh" else 20)*16000:
                 kept=[(kept[0][0],kept[-1][1]," ".join(x[2] for x in kept))]
             for start,end,text in kept:
                 start=max(round(start,3),source[-1][1] if source else 0)
@@ -168,6 +208,7 @@ def asr(home, work, lang, device, translate, allow_fallback):
                 source.append((start,end,text))
         if not source:raise ValueError("Không phát hiện lời nói rõ ràng.")
         if not translate and detected!="en":raise ValueError("Chỉ thay giọng yêu cầu nguồn tiếng Anh.")
+        if translate and detected=="zh":source=zh_groups(source)
         translated=[]
         if detected=="en":translated=source[:]
         else:
@@ -180,6 +221,14 @@ def asr(home, work, lang, device, translate, allow_fallback):
                 left=max(0,source[i-1][1] if i else 0,start-.25)
                 right=min(end+.25,source[i+1][0] if i+1<len(source) else len(audio)/16000)
                 clip=audio[round(left*16000):round(right*16000)]
+                if detected=="zh":
+                    en=translate_zh(m,clip,text,end-start)
+                    if not en:
+                        raise ValueError(f"Đoạn {i+1} ({start:.2f}s) không có bản dịch tin cậy. Hãy nhập SRT Anh.")
+                    previous[text]=en
+                    translated.append((start,end,en))
+                    progress(35+int(28*(i+1)/len(source)),f"Dịch Trung → Anh Mỹ {i+1}/{len(source)}")
+                    continue
                 # Normalize very slow Japanese narration in a separate
                 # pitch-preserving inference buffer. Never retime the video.
                 if detected=="ja" and len(re.findall(r"[一-鿿ぁ-ヿ]",text))/(end-start)<4:
@@ -193,7 +242,7 @@ def asr(home, work, lang, device, translate, allow_fallback):
                         if .0001<=gain<.125:clip*=min(100.,.5/gain)
                 # Source-language prompts can cause verbatim copies. Use only
                 # target-language context for CJK, retry without it on script leakage.
-                prompt="The following is a faithful English translation. Names, places and geographical terms are written in standard English." if detected in ("zh","ja","ko") else None
+                prompt="The following is a faithful English translation. Names, places and geographical terms are written in standard English." if detected in ("ja","ko") else None
                 for context_prompt in ([prompt,None] if prompt else [None]):
                     result,_=m.transcribe(clip,language=detected,task="translate",beam_size=5,
                                           initial_prompt=context_prompt,vad_filter=False,condition_on_previous_text=False)
