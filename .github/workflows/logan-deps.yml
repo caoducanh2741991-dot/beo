@@ -1,0 +1,28 @@
+name: Offline Logan test dependencies
+on:
+  push:
+    branches: [lite-5.3.1-logan]
+    paths: [.github/workflows/logan-deps.yml]
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          mkdir bundle
+          pip download --only-binary=:all: -d bundle sherpa-onnx==1.12.20
+          curl -fLsS --retry 3 -o portable.zip https://github.com/caoducanh2741991-dot/beo/releases/download/v4.1.2/BEO_Voice_Studio_4.1.2_Fresh_Kokoro_Portable.zip
+          echo 'e6313d5f3897aa16ae3596497d50cf7c2443ed0acca4e3efa65c4c40607f965d  portable.zip' | sha256sum -c
+          unzip -q portable.zip '*/model/*'
+          cp -r */model bundle/ 2>/dev/null || test -f bundle/model/model.onnx
+          cd bundle
+          sha256sum model/{model.onnx,voices.bin} *.whl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: logan-cpu
+          path: bundle/
+          retention-days: 1
