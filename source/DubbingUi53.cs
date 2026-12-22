@@ -10,7 +10,7 @@ using System.Collections.Generic;
 using System.Globalization;
 namespace V15Voice {public partial class MainForm {
  TabPage dubPage53;FlowLayoutPanel dubActions53,dubOptions53;
- DataGridView dubJobs53=new DataGridView();TextBox dubText53=new TextBox();
+ DataGridView dubJobs53=new DataGridView();TextBox dubText53=new TextBox(),dubOriginal53=new TextBox();
  Label dubStatus53=new Label();ComboBox dubVoice53=new ComboBox(),dubLang53=new ComboBox(),dubMode53=new ComboBox(),dubBg53=new ComboBox();
  NumericUpDown dubVolume53=new NumericUpDown(),dubTrack53=new NumericUpDown();CheckBox dubFresh53=new CheckBox();
  readonly List<DubJob53> dubQueue53=new List<DubJob53>();DubJob53 dubEditing53;
@@ -28,6 +28,7 @@ namespace V15Voice {public partial class MainForm {
   layout.Controls.Add(title,0,0);extraControls.Add(title);
   dubOptions53=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoScroll=true,WrapContents=true};
   voidDummy53(dubOptions53,"Nguồn",dubLang53,145,new[]{"Auto","Việt","Trung","Nhật","Anh","Pháp","Hàn","Tây Ban Nha","Đức"});
+  dubLang53.SelectedIndex=2;
   voidDummy53(dubOptions53,"Chế độ",dubMode53,140,new[]{"Dịch → Anh Mỹ","Chỉ thay giọng"});
   voidDummy53(dubOptions53,"Âm nền",dubBg53,160,new[]{"Tách thoại (AI)","Tắt âm gốc","Track nền kế tiếp"});
   dubVoice53.Width=220;dubVoice53.DropDownStyle=ComboBoxStyle.DropDownList;
@@ -43,8 +44,16 @@ namespace V15Voice {public partial class MainForm {
   var split=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=1,ColumnCount=2};split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,45));split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,55));
   dubJobs53.Dock=DockStyle.Fill;dubJobs53.ReadOnly=true;dubJobs53.AllowUserToAddRows=false;dubJobs53.AllowUserToDeleteRows=false;dubJobs53.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill;dubJobs53.MultiSelect=false;dubJobs53.SelectionMode=DataGridViewSelectionMode.FullRowSelect;dubJobs53.RowHeadersVisible=false;dubJobs53.Columns.Add("file","Video");dubJobs53.Columns.Add("state","Trạng thái");dubJobs53.Columns[0].FillWeight=70;dubJobs53.Columns[1].FillWeight=30;
   dubJobs53.SelectionChanged+=(s,e)=>{if(!dubLoading53&&!busy)SelectDub53();};split.Controls.Add(dubJobs53,0,0);
-  var editor=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2};editor.RowStyles.Add(new RowStyle(SizeType.Absolute,25));editor.RowStyles.Add(new RowStyle(SizeType.Percent,100));editor.Controls.Add(new Label{Text="SRT tiếng Anh · có thể sửa trước khi xuất",Dock=DockStyle.Fill},0,0);
-  dubText53.Multiline=true;dubText53.ScrollBars=ScrollBars.Both;dubText53.WordWrap=true;dubText53.Dock=DockStyle.Fill;editor.Controls.Add(dubText53,0,1);split.Controls.Add(editor,1,0);layout.Controls.Add(split,0,2);
+  var editor=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=4};
+  editor.RowStyles.Add(new RowStyle(SizeType.Absolute,24));
+  editor.RowStyles.Add(new RowStyle(SizeType.Percent,40));
+  editor.RowStyles.Add(new RowStyle(SizeType.Absolute,24));
+  editor.RowStyles.Add(new RowStyle(SizeType.Percent,60));
+  editor.Controls.Add(new Label{Text="Lời gốc · đối chiếu theo mốc thời gian",Dock=DockStyle.Fill},0,0);
+  dubOriginal53.Multiline=true;dubOriginal53.ReadOnly=true;dubOriginal53.ScrollBars=ScrollBars.Vertical;
+  dubOriginal53.Dock=DockStyle.Fill;editor.Controls.Add(dubOriginal53,0,1);
+  editor.Controls.Add(new Label{Text="SRT Anh Mỹ · có thể sửa trước khi xuất",Dock=DockStyle.Fill},0,2);
+  dubText53.Multiline=true;dubText53.ScrollBars=ScrollBars.Both;dubText53.WordWrap=true;dubText53.Dock=DockStyle.Fill;editor.Controls.Add(dubText53,0,3);split.Controls.Add(editor,1,0);layout.Controls.Add(split,0,2);
   dubActions53=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=false,AutoScroll=true};
   dubActions53.Controls.Add(Btn("Dịch và duyệt",async(s,e)=>await RunDub53(false,false)));
   dubActions53.Controls.Add(Btn("LỒNG TIẾNG",async(s,e)=>await RunDub53(true,false),true));
@@ -60,10 +69,15 @@ namespace V15Voice {public partial class MainForm {
  void voidDummy53(FlowLayoutPanel flow,string label,ComboBox combo,int width,string[] names){flow.Controls.Add(new Label{Text=label,AutoSize=true,Margin=new Padding(7,8,3,0)});combo.Width=width;combo.DropDownStyle=ComboBoxStyle.DropDownList;combo.Items.AddRange(names);combo.SelectedIndex=0;flow.Controls.Add(combo);}
  void SetDubbingBusy53(bool value){if(dubActions53==null)return;dubOptions53.Enabled=dubActions53.Enabled=dubJobs53.Enabled=!value;dubText53.ReadOnly=value;}
  void AddDubFiles53(string[] inputs){if(busy)return;SaveDubDraft53();foreach(var f in inputs){try{if(dubQueue53.Count>=200)break;string input=Path.GetFullPath(f);if(!File.Exists(input)||!new[]{".mp4",".mov",".mkv"}.Contains(Path.GetExtension(input).ToLowerInvariant())||dubQueue53.Any(j=>String.Equals(j.Input,input,StringComparison.OrdinalIgnoreCase)))continue;var folder=Path.Combine(Path.GetDirectoryName(input),Path.GetFileNameWithoutExtension(input)+"_BEO_"+DateTime.Now.ToString("yyyyMMdd_HHmmss")+"_"+Guid.NewGuid().ToString("N").Substring(0,6));Directory.CreateDirectory(folder);dubQueue53.Add(new DubJob53{Input=input,Folder=folder});}catch(Exception e){DubError53(e);}}RefreshDub53();SaveDub53();}
- void ImportDubSrt53(){if(busy||dubEditing53==null)return;using(var d=new OpenFileDialog{Filter="SRT tiếng Anh|*.srt"})if(d.ShowDialog()==DialogResult.OK)try{string txt=File.ReadAllText(d.FileName);Scripts.ParseSrt(txt);string refFile=Path.Combine(dubEditing53.Folder,"provided.srt");File.WriteAllText(refFile,txt,new UTF8Encoding(false));dubEditing53.Reference=refFile;dubEditing53.PrepareKey="";dubEditing53.State="Chờ";File.Delete(Path.Combine(dubEditing53.Folder,"draft.srt"));dubText53.Text=txt;SaveDub53();RefreshDub53();}catch(Exception ex){DubError53(ex);}}
+ void ImportDubSrt53(){if(busy||dubEditing53==null)return;using(var d=new OpenFileDialog{Filter="SRT tiếng Anh|*.srt"})if(d.ShowDialog()==DialogResult.OK)try{string txt=File.ReadAllText(d.FileName);Scripts.ParseSrt(txt);string refFile=Path.Combine(dubEditing53.Folder,"provided.srt");File.WriteAllText(refFile,txt,new UTF8Encoding(false));dubEditing53.Reference=refFile;dubEditing53.PrepareKey="";dubEditing53.State="Chờ";File.Delete(Path.Combine(dubEditing53.Folder,"draft.srt"));dubOriginal53.Clear();dubText53.Text=txt;SaveDub53();RefreshDub53();}catch(Exception ex){DubError53(ex);}}
  void RemoveDub53(){if(busy||dubEditing53==null)return;dubQueue53.Remove(dubEditing53);dubEditing53=null;dubText53.Clear();RefreshDub53();SaveDub53();}
  void SaveDubDraft53(){if(dubEditing53==null||!Directory.Exists(dubEditing53.Folder))return;try{if(File.Exists(Path.Combine(dubEditing53.Folder,"prepared.json")))File.WriteAllText(Path.Combine(dubEditing53.Folder,"draft.srt"),dubText53.Text,new UTF8Encoding(false));}catch(Exception e){DubError53(e);}}
- void SelectDub53(bool save=true){if(save)SaveDubDraft53();int row=dubJobs53.CurrentRow==null?-1:dubJobs53.CurrentRow.Index;dubEditing53=row>=0&&row<dubQueue53.Count?dubQueue53[row]:null;dubText53.Clear();if(dubEditing53!=null)try{var f=new[]{"draft.srt","translated.srt","provided.srt"}.Select(n=>Path.Combine(dubEditing53.Folder,n)).FirstOrDefault(File.Exists);if(f!=null)dubText53.Text=File.ReadAllText(f);dubStatus53.Text=dubEditing53.State+(dubEditing53.Error.Length>0?" · Xem báo cáo":"");}catch(Exception e){DubError53(e);}}
+ static string DubLines53(string file){return File.ReadAllText(file).Replace("\r\n","\n").Replace("\n",Environment.NewLine);}
+ void SelectDub53(bool save=true){if(save)SaveDubDraft53();int row=dubJobs53.CurrentRow==null?-1:dubJobs53.CurrentRow.Index;dubEditing53=row>=0&&row<dubQueue53.Count?dubQueue53[row]:null;dubText53.Clear();dubOriginal53.Clear();if(dubEditing53!=null)try{var f=new[]{"draft.srt","translated.srt","provided.srt"}.Select(n=>Path.Combine(dubEditing53.Folder,n)).FirstOrDefault(File.Exists);if(f!=null)dubText53.Text=DubLines53(f);
+  string original=Path.Combine(dubEditing53.Folder,"source.srt");
+  if(String.IsNullOrEmpty(dubEditing53.Reference)&&File.Exists(Path.Combine(dubEditing53.Folder,"prepared.json"))&&File.Exists(original))
+   dubOriginal53.Text=DubLines53(original);
+  dubStatus53.Text=dubEditing53.State+(dubEditing53.Error.Length>0?" · Xem báo cáo":"");}catch(Exception e){DubError53(e);}}
  void RefreshDub53(){dubLoading53=true;try{var selected=dubEditing53;dubJobs53.Rows.Clear();foreach(var j in dubQueue53)dubJobs53.Rows.Add(Path.GetFileName(j.Input),j.State);int n=dubQueue53.IndexOf(selected);if(dubQueue53.Count>0){if(n<0)n=0;dubJobs53.CurrentCell=dubJobs53.Rows[n].Cells[0];}}finally{dubLoading53=false;}if(!busy)SelectDub53(false);}
  void SaveDub53(){try{Directory.CreateDirectory(dubHome53);var x=new XElement("dubbing");foreach(var j in dubQueue53)x.Add(new XElement("job",new XAttribute("input",j.Input),new XAttribute("folder",j.Folder),new XAttribute("state",j.State),new XAttribute("output",j.Output),new XAttribute("error",j.Error),new XAttribute("ref",j.Reference),new XAttribute("key",j.PrepareKey)));StateFiles.Write(Path.Combine(dubHome53,"queue.xml"),x);}catch(Exception e){DubError53(e);}}
  void RestoreDub53(){try{var x=StateFiles.Read(Path.Combine(dubHome53,"queue.xml"));if(x!=null)foreach(var row in x.Elements("job").Take(200)){var j=new DubJob53{Input=StateFiles.S(row,"input"),Folder=StateFiles.S(row,"folder"),State=StateFiles.S(row,"state"),Output=StateFiles.S(row,"output"),Error=StateFiles.S(row,"error"),Reference=StateFiles.S(row,"ref"),PrepareKey=StateFiles.S(row,"key")};if(j.State=="Đang chạy")j.State="Chờ";if(Directory.Exists(j.Folder))dubQueue53.Add(j);}RefreshDub53();}catch(Exception e){DubError53(e);}}
