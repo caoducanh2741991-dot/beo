@@ -48,7 +48,15 @@ namespace V15Voice {
        var buf=new byte[65536];int n;long sum=0,last=-1;while((n=src.Read(buf,0,buf.Length))>0){if(cancel())throw new OperationCanceledException();dst.Write(buf,0,n);sum+=n;if(sum>32*1024*1024)throw new IOException("Gói Python vượt giới hạn.");if(sum/1048576!=last){last=sum/1048576;notify(3,"Tải Python riêng · "+last+" MB");}}
       }
       }catch(WebException ex){
-       throw new IOException("Không tải được Python. Tải "+PythonUrl+" vào Downloads, giữ nguyên ZIP rồi bấm Cài lại. "+ex.Message,ex);
+       string curl=Path.Combine(Environment.SystemDirectory,"curl.exe");
+       string help="Không tải được Python. Tải "+PythonUrl+" vào Downloads, giữ nguyên ZIP rồi bấm Cài lại. "+ex.Message;
+       if(!File.Exists(curl))throw new IOException(help,ex);
+       notify(2,"Thử tải bằng curl của Windows qua HTTPS…");
+       var options=new System.Diagnostics.ProcessStartInfo(curl,"-q --fail --silent --proto =https --tlsv1.2 --connect-timeout 15 --max-time 150 --max-filesize 33554432 --output "+KokoroEngine.Q(part)+" "+PythonUrl){UseShellExecute=false,CreateNoWindow=true};
+       using(var process=System.Diagnostics.Process.Start(options)){
+        while(!process.WaitForExit(250))if(cancel()){try{process.Kill();process.WaitForExit(3000);}catch{}throw new OperationCanceledException();}
+        if(process.ExitCode!=0)throw new IOException(help,ex);
+       }
       }finally{ServicePointManager.SecurityProtocol=prior;}
       }
       if(!String.Equals(StateFiles.Hash(part),PythonSha,StringComparison.OrdinalIgnoreCase))throw new IOException("Sai SHA256 bộ Python.");
@@ -133,7 +141,7 @@ namespace V15Voice {
        wave=Tempo.Change(natural,ratio,engine.Root,temp,()=>engine.Cancelled);
       }
       if(wave.Duration>available){
-       bad.Add("Đoạn "+c.Id+": "+wave.Duration.ToString("0.00")+"s / "+c.Duration.ToString("0.00")+"s. Rút gọn lời hoặc sửa mốc.");
+       bad.Add("Đoạn "+c.Id+" ("+TimeSpan.FromSeconds(c.Start).ToString(@"hh\:mm\:ss\.fff")+") · "+c.Text+" · "+wave.Duration.ToString("0.00")+"s / "+c.Duration.ToString("0.00")+"s. Rút gọn lời hoặc sửa mốc.");
        report.Add(c.Id+"\tTOO_LONG\t"+c.Text);continue;
       }
       writer.At(c.Start,wave);

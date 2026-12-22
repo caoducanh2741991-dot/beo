@@ -23,6 +23,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - run: python -X utf8 qa416/zh531.py
       - run: python qa416/windows531.py
       - uses: actions/upload-artifact@v4
         with:

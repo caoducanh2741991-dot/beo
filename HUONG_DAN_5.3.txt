@@ -1,8 +1,12 @@
-BÉO VOICE STUDIO LITE 5.3 — AUTO DUBBING (DEVELOPMENT, CHƯA PHÁT HÀNH)
+BÉO Voice Studio Lite 5.3.1 · Lồng tiếng Trung → Anh Mỹ
 
-Lồng tiếng video: cài bộ riêng trong Thiết lập (lần đầu cần mạng, nhiều GB; dùng CPU nếu GPU không tương thích). Chọn Thêm video/giọng/nguồn, Dịch & duyệt hoặc LỒNG TIẾNG. Mặc định một giọng Kokoro US; chọn track thoại, âm nền AI, tắt âm gốc hoặc track nền kế tiếp nếu thật sự tách rời. Nhập SRT Anh để bỏ bước nhận dạng/dịch. Video giới hạn 30 phút, không Lip Sync. Xử lý offline sau cài. Có thể còn giọng gốc hoặc mất một phần hiệu ứng; phải nghe lại. Nếu lời dài hơn mốc, báo đoạn lỗi; sửa SRT, chạy lại; không cắt lời, không đè nguồn. Xuất folder BEO cạnh video, SRT/WAV/MP4 và báo cáo. Tạo mới không cache WAV áp dụng cho giọng; Xóa cache/dịch lại áp dụng cho toàn bộ project. Bản này không đổi engine/model/runtime tạo voice cũ. Chỉ dùng video và giọng có quyền.
+1. Nếu bản 5.3 đã có bộ lồng tiếng, dùng luôn. Khi cài lần đầu, mở Lồng tiếng video → Cài bộ lồng tiếng. Cần mạng và nhiều GB trống. Nếu Windows báo lỗi HTTPS, tải gói python-3.12.10-embed-amd64.zip từ địa chỉ trong hộp thoại vào Downloads và bấm cài lại. Ứng dụng kiểm tra SHA-256 trước khi dùng.
+2. Thêm video có quyền sử dụng, chọn nguồn Trung và giọng Logan · Mix US. Chọn Tách thoại (AI) để giữ nền, hoặc Tắt âm gốc khi chỉ cần lời kể. Track nền kế tiếp chỉ dành cho video có sẵn kênh nền riêng.
+3. Bấm Dịch và duyệt. Đối chiếu tên riêng và con số trước khi xuất. Có thể nhập SRT Anh đã biên tập. Khi nhập SRT, chương trình bỏ qua nhận dạng và dịch. Đừng bấm Xóa cache / dịch lại nếu cần giữ bản đang sửa.
+4. Tự căn lời gộp các đoạn ngắn liền nhau, dùng thêm tối đa 0,55 giây nghỉ phía sau và điều chỉnh tốc độ tối đa 1,25 lần. Chỉ bản dịch máy tiếng Trung chưa sửa mới được thử rút gọn từ. Bỏ chọn Tự căn lời để giữ mốc SRT và giới hạn 1,15 lần. Nếu lời vẫn quá dài, xem voice-timing.txt trong thư mục kết quả. Rút gọn theo mốc báo lỗi rồi chạy lại. Không cắt mất phần cuối câu.
+5. Bấm LỒNG TIẾNG hoặc Chạy hàng đợi. Kết quả SRT, WAV và MP4 nằm trong thư mục BEO cạnh video. Hỗ trợ một giọng kể, tối đa 30 phút. Chưa đồng bộ khẩu hình. Nghe lại để phát hiện tiếng gốc còn sót hoặc hiệu ứng bị giảm sau tách nền.
 
-BÉO Voice Studio Lite 5.2 — nâng cấp quy trình Clone giọng (bản dự kiến)
+BÉO Voice Studio Lite 5.2 — nâng cấp quy trình Clone giọng
 Chỉ dùng ZIP cập nhật từ pipeline đã qua toàn bộ kiểm thử. Không dùng EXE gốc trong repo.
 - Giữ nguyên engine Kokoro/Libri/Piper/VOICEVOX, gói GPU/CPU, WAV, cache, queue, model và thư viện riêng.
 - Qwen 0.6B Base: mặc định cho giọng MỚI là âm thanh + lời mẫu chính xác (ICL). Chế độ chỉ âm sắc dùng embedding, không cần lời mẫu. Giọng cũ giữ chế độ cũ.
@@ -13,4 +17,3 @@ Chỉ dùng ZIP cập nhật từ pipeline đã qua toàn bộ kiểm thử. Kh�
 - Nếu thích bản chỉ âm sắc, đổi chế độ trước khi lưu. Nếu muốn thử lại giọng đã có, chọn "Tạo phiên bản mới từ mẫu", lưu ID mới, không sửa giọng cũ.
 - Không bao gồm runtime/weights clone. Nếu chưa cài Qwen/Chatterbox cần gói AI tạo voice offline đã có tương thích; VieNeu cài qua Thiết lập. Không tải model khi render.
 - Sự giống giọng không thể bảo đảm bằng điểm % tự động. Kết quả CI CPU mẫu công khai khác giọng người dùng; không thay thế kiểm thử RTX 2070.
-

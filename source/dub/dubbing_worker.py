@@ -283,26 +283,36 @@ def prepare(a):
     if a.track<0 or a.track>=info["audio"]:raise ValueError("Không có track thoại đã chọn.")
     key=dict(version=VERSION,model_manifest=sha(home/"ready.json"),source_hash=sha(source),track=a.track,language=a.language,mode=a.mode,background=a.background,device=a.device,reference=sha(a.reference) if a.reference else "")
     manifest=work/"prepared.json"
+    reuse=False
     if manifest.is_file() and not a.fresh:
         old=json.loads(manifest.read_text(encoding="utf-8"))
         if old.get("key")==key and all((work/n).is_file() and sha(work/n)==h for n,h in old.get("files",{}).items()) and {"speech.wav","background.wav","translated.srt"}<=set(old.get("files",{})):
             progress(65,"Dùng lại phân tách và bản dịch đã xác minh.")
             return
+        # Reuse only verified separation from the same source and model.
+        oldkey=old.get("key",{})
+        reuse=(oldkey.get("version") in ("dub53-6",VERSION)
+               and all(oldkey.get(k)==key[k] for k in ("model_manifest","source_hash","track","background","device"))
+               and all((work/n).is_file() and sha(work/n)==old.get("files",{}).get(n) for n in ("speech.wav","background.wav")))
     # Invalid partial stage must never become a cache hit.
     manifest.unlink(missing_ok=True)
-    progress(5,"Trích âm thanh video...")
-    mix=work/"original_audio.wav"
-    extract(source,mix,a.track,info["duration"])
-    if a.background=="track":
-        # Explicit choice: track N+1 is a separate clean background stereo track.
-        if a.track+1>=info["audio"]:raise ValueError("Không có track nền kế tiếp.")
-        shutil.copyfile(mix,work/"speech.wav")
-        extract(source,work/"background.wav",a.track+1,info["duration"])
-        sep,model="none","separate-track"
+    if reuse:
+        progress(28,"Dùng lại giọng gốc và nền đã xác minh.")
+        sep,model=old.get("separation_device"),old.get("separation_model")
     else:
-        dev=device_choice(a.device) if a.background!="mute" else "cpu"
-        progress(12,"Tách giọng gốc khỏi âm nền...")
-        sep,model=separate(mix,work,home,a.background,dev,a.device=="auto")
+        progress(5,"Trích âm thanh video...")
+        mix=work/"original_audio.wav"
+        extract(source,mix,a.track,info["duration"])
+        if a.background=="track":
+            # Explicit choice: track N+1 is a separate clean background stereo track.
+            if a.track+1>=info["audio"]:raise ValueError("Không có track nền kế tiếp.")
+            shutil.copyfile(mix,work/"speech.wav")
+            extract(source,work/"background.wav",a.track+1,info["duration"])
+            sep,model="none","separate-track"
+        else:
+            dev=device_choice(a.device) if a.background!="mute" else "cpu"
+            progress(12,"Tách giọng gốc khỏi âm nền...")
+            sep,model=separate(mix,work,home,a.background,dev,a.device=="auto")
     progress(30,"Nhận diện và dịch lời...")
     if a.reference:
         # Caller validates the imported English SRT before render.
