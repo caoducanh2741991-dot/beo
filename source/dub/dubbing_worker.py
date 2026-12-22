@@ -2,7 +2,7 @@
 import argparse, base64, hashlib, json, math, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 
-VERSION = "dub53-5"
+VERSION = "dub53-6"
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
@@ -98,6 +98,22 @@ def separate(audio, work, home, method, device, allow_fallback):
     if torch.cuda.is_available():torch.cuda.empty_cache()
     return device,"htdemucs"
 
+def refine_japanese(native, english):
+    """Use written disambiguation and retain partial negation in simple clauses."""
+    jp = re.sub(r"\s+", "", native)
+    # Whisper translates sound directly and can confuse homophones even
+    # when its native transcript has already resolved the reading.
+    for spelling, exclude, wrong, term in (
+        ("群島", "軍", r"military islands?", "archipelago"),
+        ("海峡", "海況", r"sea conditions", "strait"),
+    ):
+        if spelling in jp and exclude not in jp and term not in english.lower():
+            english = re.sub(r"\b"+wrong+r"\b", term, english, count=1, flags=re.I)
+    if not re.search(r"[.!?。！？].+\w", english) and "必ずしも" in jp and re.search(r"必要[はが]?(?:ありません|ない)", jp):
+        english = re.sub(r"^There is no need for ", "You don't necessarily need ", english, flags=re.I)
+        english = re.sub(r"\b(don't|doesn't|do not|does not) need\b", r"\1 necessarily need", english, flags=re.I)
+    return english
+
 def asr(home, work, lang, device, translate, allow_fallback):
     import torch
     import numpy as np
@@ -187,6 +203,7 @@ def asr(home, work, lang, device, translate, allow_fallback):
                         continue
                     break
                 if not en:raise ValueError(f"Chưa dịch được đoạn {i+1}. Hãy nhập SRT Anh.")
+                if detected=="ja":en=refine_japanese(text,en)
                 previous[text]=en
                 translated.append((start,end,en))
                 progress(35+int(28*(i+1)/len(source)),f"Dịch {i+1}/{len(source)}")
