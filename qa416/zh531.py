@@ -28,3 +28,12 @@ with tempfile.TemporaryDirectory() as tmp:
  try:d.prepare(a);raise AssertionError("stale data")
  except RuntimeError as e:assert str(e)=='recomputed'
 print("PASS Chinese retry, preserved facts, group boundaries, verified 5.3 stem reuse and corruption rejection")
+
+assert d.english_terms("车停在桥上","The car stopped on the bridge.")=="The car stopped on the bridge."
+assert d.english_terms("剑桥和桥","Cambridge and the bridge")=="Cambridge and the bridge"
+assert d.english_terms("在旧金山","In the old gold mountain")=="In San Francisco"
+class Echo:
+ def transcribe(self,*args,**kw):
+  return [SimpleNamespace(text=kw.get("initial_prompt") or "They flew to Boston.")],None
+assert d.translate_zh(Echo(),None,"他们坐飞机去了波士顿",5)=="They flew to Boston."
+print("PASS long utterance prompt rejection and guarded place names")

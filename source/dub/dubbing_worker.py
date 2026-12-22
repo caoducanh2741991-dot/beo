@@ -2,7 +2,7 @@
 import argparse, base64, hashlib, json, math, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 
-VERSION = "dub531-1"
+VERSION = "dub531-2"
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
@@ -133,15 +133,43 @@ def usable_english(src,en):
     if re.search(r"\b(.{9,}?)\s+\1\s+\1\b",en,re.I):return False
     return True
 
+def english_terms(text,en):
+    # Resolve unambiguous written place names only when the matching
+    # literal translation occurs, never append terms to a sentence.
+    locations=(
+        ("剑桥",r"(?:the )?(?:sword )?bridge","Cambridge"),
+        ("牛津",r"(?:the )?ox ford","Oxford"),
+        ("纽约",r"new york","New York"),
+        ("洛杉矶",r"los angeles","Los Angeles"),
+        ("旧金山",r"(?:the )?old gold mountain","San Francisco"),
+        ("新泽西",r"new jersey","New Jersey"),
+        ("华盛顿",r"washington","Washington"),
+        ("波士顿",r"boston","Boston"),
+        ("芝加哥",r"chicago","Chicago"),
+        ("西雅图",r"seattle","Seattle"),
+    )
+    for zh,literal,name in locations:
+        if zh not in text:continue
+        if zh=="剑桥" and ("桥" in text.replace(zh,"") or "cambridge" in en.lower()):continue
+        en=re.sub(r"\b"+literal+r"\b",name,en,count=1,flags=re.I)
+    return en
+
 def translate_zh(m,clip,text,seconds):
     budget=max(3,round(seconds*3.1))
     candidates=[]
-    for beam,penalty in [(5,1.0),(3,.65),(1,.45)]:
+    # Short fragments tend to echo prompts. For longer utterances use
+    # target context once, then retry unprompted on leakage or overflow.
+    prompt="The following is a faithful English translation. Names, places and geographical terms are written in standard English." if seconds>=4 and len(text)>=10 else None
+    attempts=[(5,1.0,None),(3,.65,None),(1,.45,None)]
+    if prompt:attempts.insert(0,(5,1.0,prompt))
+    for beam,penalty,hint in attempts:
         segments,_=m.transcribe(clip,language="zh",task="translate",
-            beam_size=beam,length_penalty=penalty,temperature=0.0,
+            initial_prompt=hint,beam_size=beam,length_penalty=penalty,temperature=0.0,
             condition_on_previous_text=False,vad_filter=False)
         en=" ".join(" ".join(x.text.split()) for x in segments).strip()
         if not usable_english(text,en):continue
+        if hint and (en.casefold().strip(" .") in hint.casefold() or "standard English" in en):continue
+        en=english_terms(text,en)
         words=len(en.split())
         if not candidates and words<=budget:return en
         if candidates:
