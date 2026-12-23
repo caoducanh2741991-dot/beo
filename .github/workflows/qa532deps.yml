@@ -1,0 +1,97 @@
+name: BEO 532 offline CPU validation dependencies
+on:
+  push:
+    branches: [lite-5.3.2-auto]
+    paths: [.github/workflows/qa532deps.yml]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          mkdir -p wheels bundle
+          python -m pip wheel --wheel-dir wheels --index-url https://download.pytorch.org/whl/cpu --no-deps torch==2.5.1+cpu torchaudio==2.5.1+cpu
+          python -m pip wheel -w wheels --find-links wheels 'torch==2.5.1+cpu' 'torchaudio==2.5.1+cpu' 'numpy==1.26.4' 'av==14.2.0' 'requests==2.32.5' 'huggingface-hub==0.34.4' 'soundfile==0.13.1' 'faster-whisper==1.1.1' 'ctranslate2==4.6.0' 'demucs==4.0.1' 'imageio-ffmpeg==0.6.0' 'setuptools==75.8.2'
+          pip install --no-index --find-links wheels huggingface-hub==0.34.4
+          cd wheels; sha256sum *.whl > CHECKSUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cpu-qa
+          path: wheels/
+          retention-days: 1
+      - run: |
+          PYTHONPATH=source/dub python -c "import setup_dub as d; d.install_models(d.Path('bundle'))"
+          split -b 310M -d bundle/models/large-v3/model.bin model-part-
+          rm bundle/models/large-v3/model.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cpu-checkpoints
+          path: bundle/
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asr-00
+          path: model-part-00
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asr-01
+          path: model-part-01
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asr-02
+          path: model-part-02
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asr-03
+          path: model-part-03
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asr-04
+          path: model-part-04
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asr-05
+          path: model-part-05
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asr-06
+          path: model-part-06
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asr-07
+          path: model-part-07
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asr-08
+          path: model-part-08
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asr-09
+          path: model-part-09
+          compression-level: 0
+          retention-days: 1
