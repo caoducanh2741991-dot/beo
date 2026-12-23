@@ -20,7 +20,7 @@ jobs:
               digest=hashlib.file_digest(open(name,'rb'),'sha256').hexdigest()
               print('DEP',url,name,digest,Path(name).stat().st_size,flush=True)
               return digest
-          a=requests.get('https://api.github.com/repos/ggml-org/llama.cpp/releases/latest').json()['assets']
+          a=next(r['assets'] for r in requests.get('https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=20').json() if any(x['name'].endswith('bin-win-cpu-x64.zip') for x in r['assets']))
           for suffix,filename in [('bin-win-cpu-x64.zip','win.zip'),('bin-ubuntu-x64.tar.gz','linux.tar.gz')]:
               o=next((v for v in a if v['name'].endswith(suffix)),None)
               if not o:
