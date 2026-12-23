@@ -74,7 +74,7 @@ public partial class MainForm {
    else if(op=="Mở mẫu"){using(var f=new OpenFileDialog{Filter="BÉO Auto Edit|*.xml"})if(f.ShowDialog(this)==DialogResult.OK){if(new FileInfo(f.FileName).Length>65536)throw new IOException("Mẫu quá lớn.");Load536(XElement.Load(f.FileName));undo536.Clear();}}
    else if(op=="Lô"){
     if(MessageBox.Show(this,"Thay thiết lập và toàn bộ vùng che cho "+dubQueue53.Count+" video? Vị trí tính theo % hình gốc. Chỉ áp dụng khi bố cục giống nhau.","Auto Edit",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
-    var x=Snapshot536();foreach(var j in dubQueue53)StateFiles.Write(Path536(j),x);msg536.Text="Đã áp dụng cho "+dubQueue53.Count+" video.";
+    var x=Snapshot536();foreach(var j in dubQueue53){Results535.Migrate(j,dubHome53);StateFiles.Write(Path536(j),x);}SaveDub53();msg536.Text="Đã áp dụng cho "+dubQueue53.Count+" video.";
    }else{
     var x=new XElement(defaults536);x.Add(masks536.Select(z=>new XElement(z)).ToArray());
     if(op!="Basic"){x.SetAttributeValue("focus",1);x.SetAttributeValue("contrast",105);x.SetAttributeValue("sat",106);x.SetAttributeValue("zoom",3);x.SetAttributeValue("speed",1);}
@@ -91,7 +91,7 @@ public partial class MainForm {
   try{
    Save536();current536=aq536.SelectedIndex<0?null:dubQueue53[aq536.SelectedIndex];undo536.Clear();serial536++;seek536.Value=0;Replace536(frame536,null);Replace536(strip536,null);
    if(current536==null)return;
-   var x=StateFiles.Read(Path536(current536));if(x==null){x=new XElement(defaults536);if(!Preview534.Decode(current536.Region).IsEmpty)x.Add(new XElement("zone",new XAttribute("rect",current536.Region),new XAttribute("style",current536.MaskStyle)));}
+   Results535.Migrate(current536,dubHome53);SaveDub53();var x=StateFiles.Read(Path536(current536));if(x==null){x=new XElement(defaults536);if(!Preview534.Decode(current536.Region).IsEmpty)x.Add(new XElement("zone",new XAttribute("rect",current536.Region),new XAttribute("style",current536.MaskStyle)));}
    Load536(x);Preview536(false,false);
   }catch(Exception ex){msg536.Text=ex.Message;}
  }
@@ -119,16 +119,16 @@ public partial class MainForm {
   if(!Dubbing53.Ready(dubHome53)){MessageBox.Show(this,"Cài bộ lồng tiếng trước.");return;}
   int idx=aq536.SelectedIndex;working536=true;var original=current536;
   try{
-   Save536();if(view536!=null)view536.Cancel();serial536++;
+   Save536();SaveDubDraft53();if(view536!=null)view536.Cancel();serial536++;
    var jobs=all?dubQueue53.ToList():new List<DubJob53>{original};int ok=0,failed=0;
    foreach(var j in jobs){
-    Load536(StateFiles.Read(Path536(j)));StateFiles.Write(Path536(j),Snapshot536());dubCancel53=false;
+    Load536(StateFiles.Read(Path536(j)));Results535.Migrate(j,dubHome53);StateFiles.Write(Path536(j),Snapshot536());dubCancel53=false;
     msg536.Text="Đang xuất "+Path.GetFileName(j.Input);
     if(On536("dub")){
      if(On536("rewrite")&&String.IsNullOrEmpty(j.Reference)&&!File.Exists(Path.Combine(dubHome53,"mt532","installed.txt"))){MessageBox.Show(this,"Dùng Dịch và duyệt với Qwen trong tab Lồng tiếng để cài mô hình trước, hoặc bỏ chọn AI Rewrite.");break;}
      await RunDub53(true,false,j);
     }else{
-     var r=new Results535(j);SetBusy(true);j.State="Đang chạy";j.Error="";
+     var scratch=new DubJob53{Input=j.Input,Folder=Path.Combine(j.Folder,"render536")};var r=new Results535(scratch);SetBusy(true);j.State="Đang chạy";j.Error="";
      try{
       r.Start();Directory.CreateDirectory(r.Folder);r.Step="Auto Edit";r.Options="Original audio";
       await DubWorker53("edit536.py","--input "+KokoroEngine.Q(j.Input)+" --config "+KokoroEngine.Q(Path536(j))+" --output "+KokoroEngine.Q(r.Output)+" --voice "+KokoroEngine.Q(r.Voice));
@@ -148,6 +148,7 @@ public partial class MainForm {
   grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,254));grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,322));
   foreach(int n in new[]{48,0,30,52})grid.RowStyles.Add(new RowStyle(n==0?SizeType.Percent:SizeType.Absolute,n==0?100:n));
   page.Controls.Add(grid);extraControls.Add(grid);
+  page.AllowDrop=true;page.DragEnter+=(s,e)=>{if(!busy&&e.Data.GetDataPresent(DataFormats.FileDrop))e.Effect=DragDropEffects.Copy;};page.DragDrop+=(s,e)=>{if(!busy){int n=dubQueue53.Count;AddDubFiles53((string[])e.Data.GetData(DataFormats.FileDrop));Queue536(n);}};
   var top=Bar536();grid.Controls.Add(top,0,0);grid.SetColumnSpan(top,3);
   top.Controls.Add(Btn("+ Thêm video",(s,e)=>{using(var f=new OpenFileDialog{Multiselect=true,Filter="Video|*.mp4;*.mov;*.mkv"})if(f.ShowDialog()==DialogResult.OK){int n=dubQueue53.Count;AddDubFiles53(f.FileNames);Queue536(n);}},true));
   foreach(string name in new[]{"Basic","Smart Edit","Creative Edit","Lưu mẫu","Mở mẫu"})top.Controls.Add(Btn(name,(s,e)=>Template536(name)));

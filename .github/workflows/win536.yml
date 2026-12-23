@@ -85,6 +85,48 @@ jobs:
           if($LASTEXITCODE -ne 0){throw "test compile"}
           & .\build\Tests535.exe
           if($LASTEXITCODE -ne 0){throw "results failed"}
+      - shell: python
+        run: |
+          import sys, av
+          from pathlib import Path
+          sys.path.insert(0,'source/dub')
+          import edit536 as edit
+          config=Path('config.xml')
+          for i in range(7):
+              config.write_text(f'<edit mirror="1" grain="20" ratio="{i%4}" speed="{i}" zoom="3" focus="1" fade="1" gpu="1"><zone rect="150,8200,9610,9350" style="{i%4}"/><zone rect="100,200,6100,1100" style="1"/></edit>')
+              out=Path(f'clip{i}.mp4')
+              edit.render(Path('test.mp4'),None,Path('voice.wav'),out,config)
+              with av.open(str(out)) as f:
+                  v,a=f.streams.video[0],f.streams.audio[0]
+                  assert abs(float(v.duration*v.time_base)-4/(1+.05*i))<.1
+                  assert abs(float(v.duration*v.time_base-a.duration*a.time_base))<.09
+                  assert len(list(f.decode(video=0)))>85
+              print("PASS render",i,out.stat().st_size)
+          edit.render(Path('test.mp4'),None,None,Path('view.gif'),config,True,120,Path('timeline.jpg'))
+          assert Path('view.gif').stat().st_size>500 and Path('timeline.jpg').stat().st_size>500
+          print('PASS preview GIF and timeline')
+      - shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName System.Xml.Linq
+          $asm=[Reflection.Assembly]::LoadFrom("$pwd\build\V15VoiceStudio.exe")
+          $type=$asm.GetType('V15Voice.MainForm')
+          ("K:15","M","Demo","Test","A","1","Logan" -join [char]9) | Set-Content build\voice_profiles.tsv -Encoding UTF8
+          $form=[Activator]::CreateInstance($type)
+          $flags=[Reflection.BindingFlags]'Instance,NonPublic'
+          $tabs=$type.GetField("tabs",$flags).GetValue($form)
+          if(!$tabs.TabPages.ContainsKey('auto536') -or !$tabs.TabPages.ContainsKey('dubbing53')){throw "Missing tabs"}
+          $snapshot=$type.GetMethod("Snapshot536",$flags)
+          $load=$type.GetMethod("Load536",$flags)
+          $x=$snapshot.Invoke($form,$null)
+          $x.SetAttributeValue('speed',6)
+          $x.SetAttributeValue('mirror',1)
+          $x.Add([Xml.Linq.XElement]::Parse('<zone rect="500,1200,3500,4500" style="1"/>'))
+          $load.Invoke($form,@($x))
+          $after=$snapshot.Invoke($form,$null)
+          if($after.Attribute('speed').Value -ne '6' -or $after.Attribute('mirror').Value -ne '1' -or !$after.Element('zone')){throw "Settings"}
+          $form.Dispose()
+          Write-Output "PASS Auto Edit and dubbing tabs, settings round trip"
       - uses: actions/upload-artifact@v4
         with:
           name: windows536
