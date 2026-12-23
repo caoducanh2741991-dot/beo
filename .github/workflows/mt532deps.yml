@@ -1,0 +1,92 @@
+name: Verify local text translation dependencies
+on:
+  push:
+    branches: [lite-5.3.2-auto]
+    paths: [.github/workflows/mt532deps.yml]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          set -e
+          mkdir engine
+          python3 - <<'PY'
+          import requests,subprocess,hashlib,json
+          from pathlib import Path
+          def grab(url,name):
+              subprocess.run(['curl','--retry','4','-fLsS',url,'-o',name],check=True)
+              digest=hashlib.file_digest(open(name,'rb'),'sha256').hexdigest()
+              print('DEP',url,name,digest,Path(name).stat().st_size,flush=True)
+              return digest
+          a=requests.get('https://api.github.com/repos/ggml-org/llama.cpp/releases/latest').json()['assets']
+          for suffix,filename in [('bin-win-cpu-x64.zip','win.zip'),('bin-ubuntu-x64.tar.gz','linux.tar.gz')]:
+              o=next((v for v in a if v['name'].endswith(suffix)),None)
+              if not o:
+                  print([v['name'] for v in a]);raise RuntimeError(suffix)
+              h=grab(o['browser_download_url'],filename)
+              assert not o.get('digest') or 'sha256:'+h==o['digest']
+          repo='unsloth/Qwen3-4B-Instruct-2507-GGUF'
+          info=requests.get('https://huggingface.co/api/models/'+repo+'?blobs=true').json()
+          print('CARD',info.get('cardData',{}).get('license'),flush=True)
+          f=next(v for v in info['siblings'] if v['rfilename'].endswith('-Q4_K_M.gguf'))
+          assert grab('https://huggingface.co/'+repo+'/resolve/'+info['sha']+'/'+f['rfilename'],'qwen.gguf')==f['lfs']['sha256']
+          PY
+          tar xf linux.tar.gz -C engine --strip-components=1
+          ls engine; unzip -Z1 win.zip | head -25
+          LD_LIBRARY_PATH=engine engine/llama-completion -m qwen.gguf -p 'Testing' -n 3
+          split -b 320M -d qwen.gguf qwen-part-
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-linux
+          path: engine/
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mt-00
+          path: qwen-part-00
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mt-01
+          path: qwen-part-01
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mt-02
+          path: qwen-part-02
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mt-03
+          path: qwen-part-03
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mt-04
+          path: qwen-part-04
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mt-05
+          path: qwen-part-05
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mt-06
+          path: qwen-part-06
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mt-07
+          path: qwen-part-07
+          compression-level: 0
+          retention-days: 1
