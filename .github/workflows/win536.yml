@@ -1,0 +1,91 @@
+name: Auto Edit on Windows
+on:
+  push:
+    branches: [lite-5.3.6-edit]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - shell: python
+        run: |
+          from pathlib import Path
+          for name in ['App','BeoBrand','Updater','DubbingUi53']:
+           p=Path('source')/(name+'.cs')
+           s=p.read_text(encoding='utf-8').replace('5.3.2','5.3.3')
+           if name=='DubbingUi53':
+            s=s.replace(' TabPage dubPage53;', ''' CheckBox burn533=new CheckBox(),mask533=new CheckBox();
+           ComboBox band533=new ComboBox();
+           TabPage dubPage53;''')
+            s=s.replace('SizeType.Absolute,92','SizeType.Absolute,114')
+            s=s.replace('layout.Controls.Add(dubOptions53,0,1);','''dubOptions53.SetFlowBreak(dubFresh53,true);
+            burn533.AutoSize=mask533.AutoSize=true;
+            burn533.Text="Hiện phụ đề Anh trên video";mask533.Text="Che phụ đề gốc";
+            dubOptions53.Controls.Add(burn533);dubOptions53.Controls.Add(mask533);
+            band533.DropDownStyle=ComboBoxStyle.DropDownList;band533.Width=190;
+            band533.Items.AddRange(new object[]{"Tự động tìm vùng chữ","Dưới · 85–98%","Dưới · 73–88%","Giữa · 55–73%","Trên · 3–18%"});
+            band533.SelectedIndex=0;band533.Enabled=false;
+            mask533.CheckedChanged+=(s,e)=>band533.Enabled=mask533.Checked;
+            dubOptions53.Controls.Add(band533);
+            layout.Controls.Add(dubOptions53,0,1);''')
+            s=s.replace('  bool editor=dubEditor532','  string visual=(burn533.Checked?" --burn":"")+(mask533.Checked?" --mask "+new[]{"auto","bottom","lower","middle","top"}[band533.SelectedIndex]:"");\n  bool editor=dubEditor532')
+            s=s.replace('volume.ToString("F3",CultureInfo.InvariantCulture));','volume.ToString("F3",CultureInfo.InvariantCulture)+visual);')
+            assert '+visual);' in s
+           p.write_text(s,encoding='utf-8')
+      - run: python -X utf8 qa416/patch534.py
+      - run: python -X utf8 qa416/patch535.py
+      - run: python -X utf8 qa416/patch536.py
+      - run: source\BUILD_APP_530.cmd
+        shell: cmd
+      - shell: cmd
+        working-directory: source
+        run: |
+          "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /platform:x64 /win32icon:assets\V15VoiceStudio.ico /resource:assets\V15VoiceStudio.ico,V15VoiceStudio.Icon /out:..\build\V15Updater.exe /reference:System.dll /reference:System.Core.dll /reference:System.Xml.dll /reference:System.Xml.Linq.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll Updater.cs
+      - name: Check region coordinates and installed UI
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          $asm=[Reflection.Assembly]::LoadFrom("$pwd\build\V15VoiceStudio.exe")
+          $t=$asm.GetType('V15Voice.Preview534')
+          $r=$t::Decode("1200,6500,9000,9500")
+          if([Math]::Abs($r.Width-0.78) -gt 0.001 -or !$t::Decode("20,90,1,2").IsEmpty){throw "Region"}
+          $v=$t::Fit([Drawing.Size]::new(1000,600),[Drawing.Size]::new(1080,1920))
+          if([Math]::Abs($v.Width-337.5) -gt 0.01){throw "Aspect"}
+          $f=[Activator]::CreateInstance($t,@("python","worker","test.mp4","1200,6500,9000,9500",2))
+          if($f.Value -ne "1200,6500,9000,9500" -or $f.StyleIndex -ne 2){throw "Form"}
+          $f.Dispose()
+          Write-Output "PASS preview form + coordinates"
+      - run: pip install imageio-ffmpeg==0.6.0
+      - shell: python
+        run: |
+          import subprocess as s,imageio_ffmpeg as i
+          filters=s.check_output([i.get_ffmpeg_exe(),'-hide_banner','-filters'],text=True)
+          for name in [' alphamerge ',' boxblur ',' overlay ',' noise ',' blend ']:print(name, name in filters)
+      - run: pip install numpy==1.26.4 av==14.2.0
+      - shell: python
+        run: |
+          import subprocess as s, imageio_ffmpeg as f
+          s.check_call([f.get_ffmpeg_exe(),'-v','error','-f','lavfi','-i','testsrc2=size=360x640:rate=24','-f','lavfi','-i','anullsrc','-t','4','-c:v','libx264','-c:a','aac','test.mp4'])
+      - shell: powershell
+        run: |
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 /out:build\Test534.exe /reference:build\V15VoiceStudio.exe /reference:System.Drawing.dll /reference:System.Windows.Forms.dll qa416\ui_smoke.cs
+          if($LASTEXITCODE -ne 0){throw "test compile"}
+          & .\build\Test534.exe (Get-Command python).Source "$pwd\source\dub\preview534.py" "$pwd\test.mp4"
+          if($LASTEXITCODE -ne 0){throw "test failed"}
+      - shell: powershell
+        run: |
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 /out:build\Tests535.exe /reference:build\V15VoiceStudio.exe qa416\validate535.cs
+          if($LASTEXITCODE -ne 0){throw "test compile"}
+          & .\build\Tests535.exe
+          if($LASTEXITCODE -ne 0){throw "results failed"}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows536
+          path: build/V15*.exe
