@@ -186,10 +186,10 @@ def complete(engine,prompt,count):
         (d/'in.txt').write_text(prompt,encoding='utf-8')
         grammar='root ::= '+ ' '.join(json.dumps(('\n' if i else '')+str(i+1)+'|')+' line' for i in range(count))+'\n'+r'line ::= [A-Za-z0-9] [a-zA-Z0-9,.?! $%\'":/()&-]{0,235}'
         (d/'out.gbnf').write_text(grammar.replace("\\'","'"),encoding='ascii')
-        cmd=[str(exe),'-m',str(model),'-f','in.txt','--no-escape','--no-conversation','--no-display-prompt','--no-warmup','--log-disable','--no-perf','--temp','0','-t',str(min(6,max(1,(os.cpu_count() or 4)-1))),'-c','4096','-n',str(75*count+32),'--grammar-file','out.gbnf']
+        cmd=[str(exe),'-m',str(model),'-f','in.txt','--no-escape','--no-conversation','--no-display-prompt','--no-warmup','--no-perf','--temp','0','-t',str(min(6,max(1,(os.cpu_count() or 4)-1))),'-c','4096','-n',str(75*count+32),'--grammar-file','out.gbnf']
         r=subprocess.run(cmd,cwd=d,stdin=subprocess.DEVNULL,env=env,capture_output=True,timeout=1200,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
         if r.returncode:raise RuntimeError("Không chạy được mô hình dịch. Mã "+str(r.returncode)+" "+r.stderr.decode(errors="replace")[-240:])
-        return r.stdout.decode("utf-8",errors="replace").strip()
+        return r.stdout.decode('utf-8',errors='replace').split('[end of text]')[0].strip()
 
 def translate(home,source,progress):
     from dubbing_worker import usable_english

@@ -184,6 +184,8 @@ def translate_zh(m,clip,text,seconds):
     return min(candidates,key=lambda v:len(v.split()),default="")
 
 def asr(home, work, lang, device, translate, allow_fallback,editor=False):
+    import onnxruntime as ort
+    ort.disable_telemetry_events()
     import torch
     import numpy as np
     # On Windows include only the isolated runtime's CUDA DLL folder.
