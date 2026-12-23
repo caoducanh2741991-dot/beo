@@ -16,7 +16,7 @@ class Check534{
   t.Tick+=(s,e)=>{
    t.Stop();
    try{
-    if(watch.Elapsed.TotalSeconds>55)throw new Exception("Timeout "+step+" "+Field<Label>("hint").Text);
+    if(Field<Label>("hint").Text.StartsWith("Không xem")||watch.Elapsed.TotalSeconds>55)throw new Exception("Timeout "+step+" "+Field<Label>("hint").Text);
     if(step==0&&Field<Bitmap>("frame")!=null){
      var r=Preview534.Fit(Field<Panel>("view").ClientSize,Field<Bitmap>("frame").Size);
      int x=(int)(r.X+r.Width*.18),y=(int)(r.Y+r.Height*.65);

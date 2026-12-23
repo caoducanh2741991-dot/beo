@@ -94,7 +94,7 @@ public sealed class Preview534:Form {
       var timer=Stopwatch.StartNew();
       while(generation==id){
        var h=r.ReadBytes(6);if(h.Length==0&&count>0)break;
-       if(h.Length<6||h[0]!=66||h[1]!=77)throw new IOException("Không đọc được hình xem trước.");
+       if(h.Length<6||h[0]!=66||h[1]!=77)throw new IOException("Không đọc được hình xem trước. "+(errors.Wait(1200)?errors.Result:""));
        int size=BitConverter.ToInt32(h,2);if(size<54||size>32000000)throw new IOException("Khung hình không hợp lệ.");
        byte[] body=r.ReadBytes(size-6);if(body.Length!=size-6)throw new EndOfStreamException();
        Bitmap next;

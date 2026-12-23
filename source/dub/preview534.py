@@ -26,4 +26,10 @@ if __name__=='__main__':
     args=preview(imageio_ffmpeg.get_ffmpeg_exe(),source,int(start),run=='1',selection,int(style),Path(folder),info)
     sys.stdout.buffer.write(struct.pack('<i',round(info['duration']*1000)))
     sys.stdout.buffer.flush()
-    sys.exit(subprocess.call(args,cwd=folder,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0)))
+    with subprocess.Popen(args,cwd=folder,stdout=subprocess.PIPE,stderr=sys.stderr,stdin=subprocess.DEVNULL,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0)) as child:
+        while True:
+            part=child.stdout.read1(262144)
+            if not part:break
+            sys.stdout.buffer.write(part)
+            sys.stdout.buffer.flush()
+        sys.exit(child.wait())
