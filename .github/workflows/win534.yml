@@ -66,7 +66,18 @@ jobs:
           import subprocess as s,imageio_ffmpeg as i
           filters=s.check_output([i.get_ffmpeg_exe(),'-hide_banner','-filters'],text=True)
           for name in [' alphamerge ',' boxblur ',' overlay ',' noise ',' blend ']:print(name, name in filters)
+      - run: pip install numpy==1.26.4 av==14.2.0
+      - shell: python
+        run: |
+          import subprocess as s, imageio_ffmpeg as f
+          s.check_call([f.get_ffmpeg_exe(),'-v','error','-f','lavfi','-i','testsrc2=size=360x640:rate=24','-f','lavfi','-i','anullsrc','-t','4','-c:v','libx264','-c:a','aac','test.mp4'])
+      - shell: powershell
+        run: |
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 /out:build\Test534.exe /reference:build\V15VoiceStudio.exe /reference:System.Drawing.dll /reference:System.Windows.Forms.dll qa416\ui_smoke.cs
+          if($LASTEXITCODE -ne 0){throw "test compile"}
+          & .\build\Test534.exe (Get-Command python).Source "$pwd\source\dub\preview534.py" "$pwd\test.mp4"
+          if($LASTEXITCODE -ne 0){throw "test failed"}
       - uses: actions/upload-artifact@v4
         with:
           name: windows534
-          path: build/*.exe
+          path: build/V15*.exe
