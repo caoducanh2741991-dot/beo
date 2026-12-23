@@ -1,10 +1,11 @@
-BÉO Voice Studio Lite 5.3.1 · Lồng tiếng Trung → Anh Mỹ
+BÉO Voice Studio Lite 5.3.2 · Trung → Anh Mỹ
 
-1. Nếu bản 5.3 đã có bộ lồng tiếng, dùng luôn. Khi cài lần đầu, mở Lồng tiếng video → Cài bộ lồng tiếng. Cần mạng và nhiều GB trống. Nếu Windows báo lỗi HTTPS, tải gói python-3.12.10-embed-amd64.zip từ địa chỉ trong hộp thoại vào Downloads và bấm cài lại. Ứng dụng kiểm tra SHA-256 trước khi dùng.
-2. Thêm video có quyền sử dụng, chọn nguồn Trung và giọng Logan · Mix US. Chọn Tách thoại (AI) để giữ nền, hoặc Tắt âm gốc khi chỉ cần lời kể. Track nền kế tiếp chỉ dành cho video có sẵn kênh nền riêng.
-3. Bấm Dịch và duyệt. Đối chiếu tên riêng và con số trước khi xuất. Có thể nhập SRT Anh đã biên tập. Khi nhập SRT, chương trình bỏ qua nhận dạng và dịch. Đừng bấm Xóa cache / dịch lại nếu cần giữ bản đang sửa.
-4. Tự căn lời gộp các đoạn ngắn liền nhau, dùng thêm tối đa 0,55 giây nghỉ phía sau và điều chỉnh tốc độ tối đa 1,25 lần. Chỉ bản dịch máy tiếng Trung chưa sửa mới được thử rút gọn từ. Bỏ chọn Tự căn lời để giữ mốc SRT và giới hạn 1,15 lần. Nếu lời vẫn quá dài, xem voice-timing.txt trong thư mục kết quả. Rút gọn theo mốc báo lỗi rồi chạy lại. Không cắt mất phần cuối câu.
-5. Bấm LỒNG TIẾNG hoặc Chạy hàng đợi. Kết quả SRT, WAV và MP4 nằm trong thư mục BEO cạnh video. Hỗ trợ một giọng kể, tối đa 30 phút. Chưa đồng bộ khẩu hình. Nghe lại để phát hiện tiếng gốc còn sót hoặc hiệu ứng bị giảm sau tách nền.
+1. Nếu đã cài bộ lồng tiếng của 5.3 hoặc 5.3.1, không cần cài lại. Nếu cài lần đầu, mở Lồng tiếng video → Cài bộ lồng tiếng. Cần mạng và nhiều GB trống.
+2. Thêm video, chọn nguồn Trung, Dịch → Anh Mỹ, giọng Logan · Mix US, bật Qwen 4B và Tự căn lời. Dùng Tách thoại (AI) cho video có nhạc nền. Có thể còn tiếng gốc hoặc mất hiệu ứng sau khi tách.
+3. Bấm LỒNG TIẾNG. Lần đầu, chấp nhận tải Qwen3-4B-Instruct-2507 Q4_K_M và llama.cpp b13638 (~2,53 GB, nên trống 4 GB). Chạy CPU trên máy, không tải video lên mạng. Cần đủ RAM để nạp từng mô hình. Nếu mạng chậm, giữ ứng dụng mở. Nếu tải bị gián đoạn, chạy lại để thử tải tiếp. Bỏ chọn Qwen để dùng dịch âm thanh của Whisper.
+4. Dịch và duyệt cho phép kiểm tra trước tên riêng, con số và lời kể. Nhập SRT Anh sẽ dùng lời đã nhập thay cho nhận dạng và dịch. Tránh bấm Xóa cache / dịch lại nếu cần giữ bản nháp.
+5. Tự căn lời gộp câu ngắn, đo toàn bộ giọng đọc và phân bổ lại thời gian trong mỗi cụm. Câu có thể dịch chuyển tối đa 1,2 giây, tăng tốc tối đa 1,25 lần. Bỏ chọn để khóa mốc và dùng giới hạn 1,15 lần. Khi không thể đọc đủ, BÉO báo lỗi thay vì cắt câu. Kiểm tra voice-timing.txt. Video hỗ trợ một giọng kể, tối đa 30 phút. Chưa đồng bộ khẩu hình. Xuất MP4, SRT và WAV cạnh video trong thư mục BEO.
+6. Mô hình chạy offline sau cài đặt. Whisper nhận dạng lời, Qwen dịch theo ngữ cảnh và độ dài, Kokoro đọc, FFmpeg ghép âm thanh. Kết quả có thể sai nghĩa khi âm gốc khó nghe. Dùng video và giọng có quyền sử dụng.
 
 BÉO Voice Studio Lite 5.2 — nâng cấp quy trình Clone giọng
 Chỉ dùng ZIP cập nhật từ pipeline đã qua toàn bộ kiểm thử. Không dùng EXE gốc trong repo.

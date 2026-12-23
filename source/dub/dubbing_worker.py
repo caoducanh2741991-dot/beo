@@ -2,7 +2,8 @@
 import argparse, base64, hashlib, json, math, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 
-VERSION = "dub531-2"
+VERSION = "dub532-1"
+sys.path.insert(0,str(Path(__file__).resolve().parent))
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
@@ -182,7 +183,7 @@ def translate_zh(m,clip,text,seconds):
         if words<=budget:break
     return min(candidates,key=lambda v:len(v.split()),default="")
 
-def asr(home, work, lang, device, translate, allow_fallback):
+def asr(home, work, lang, device, translate, allow_fallback,editor=False):
     import torch
     import numpy as np
     # On Windows include only the isolated runtime's CUDA DLL folder.
@@ -237,6 +238,8 @@ def asr(home, work, lang, device, translate, allow_fallback):
         if not source:raise ValueError("Không phát hiện lời nói rõ ràng.")
         if not translate and detected!="en":raise ValueError("Chỉ thay giọng yêu cầu nguồn tiếng Anh.")
         if translate and detected=="zh":source=zh_groups(source)
+        if editor and translate and detected=="zh":
+            return source,None,detected
         translated=[]
         if detected=="en":translated=source[:]
         else:
@@ -309,7 +312,7 @@ def prepare(a):
     source=Path(a.input)
     info=duration_info(source)
     if a.track<0 or a.track>=info["audio"]:raise ValueError("Không có track thoại đã chọn.")
-    key=dict(version=VERSION,model_manifest=sha(home/"ready.json"),source_hash=sha(source),track=a.track,language=a.language,mode=a.mode,background=a.background,device=a.device,reference=sha(a.reference) if a.reference else "")
+    key=dict(version=VERSION,editor=getattr(a,"editor",False),model_manifest=sha(home/"ready.json"),source_hash=sha(source),track=a.track,language=a.language,mode=a.mode,background=a.background,device=a.device,reference=sha(a.reference) if a.reference else "")
     manifest=work/"prepared.json"
     reuse=False
     if manifest.is_file() and not a.fresh:
@@ -319,7 +322,7 @@ def prepare(a):
             return
         # Reuse only verified separation from the same source and model.
         oldkey=old.get("key",{})
-        reuse=(oldkey.get("version") in ("dub53-6",VERSION)
+        reuse=(oldkey.get("version") in ("dub53-6","dub531-1","dub531-2",VERSION)
                and all(oldkey.get(k)==key[k] for k in ("model_manifest","source_hash","track","background","device"))
                and all((work/n).is_file() and sha(work/n)==old.get("files",{}).get(n) for n in ("speech.wav","background.wav")))
     # Invalid partial stage must never become a cache hit.
@@ -349,8 +352,13 @@ def prepare(a):
         lang,asd="provided","none"
     else:
         dev=device_choice(a.device)
-        original,english,lang,asd=asr(home,work,a.language,dev,a.mode!="replace",a.device=="auto")
+        original,english,lang,asd=asr(home,work,a.language,dev,a.mode!="replace",a.device=="auto",getattr(a,"editor",False))
         write(work/"source.srt",srt(original))
+        if english is None:
+            import gc, auto532
+            gc.collect()
+            progress(35,"Đang dịch Trung → Anh Mỹ bằng Qwen trên máy…")
+            english=auto532.translate(home,original,progress)
         write(work/"translated.srt",srt(english))
     if sha(source)!=key["source_hash"]:raise RuntimeError("Video nguồn đã thay đổi.")
     files={n:sha(work/n) for n in ("speech.wav","background.wav","translated.srt","source.srt") if (work/n).is_file()}
@@ -393,10 +401,12 @@ def mux(a):
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument("command",choices=["prepare","mux"])
+    p.add_argument("command",choices=["prepare","mux","fit","install-editor"])
     p.add_argument("--home",required=True)
     p.add_argument("--work",required=True)
-    p.add_argument("--input",required=True)
+    p.add_argument("--input")
+    p.add_argument("--editor",action="store_true")
+    p.add_argument("--stage")
     p.add_argument("--track",type=int,default=0)
     p.add_argument("--language",choices=["auto","en","vi","zh","ja","fr","ko","es","de"],default="auto")
     p.add_argument("--mode",choices=["translate","replace"],default="translate")
@@ -408,10 +418,18 @@ def main():
     p.add_argument("--output")
     p.add_argument("--volume",type=float,default=.8)
     a=p.parse_args()
-    (prepare if a.command=="prepare" else mux)(a)
+    if a.command=="install-editor":
+        import auto532
+        auto532.install(a.home,progress)
+    elif a.command=="fit":
+        import auto532
+        auto532.fit(a.stage,a.voice,a.work,duration_info(Path(a.input))["duration"],progress)
+    else:
+        (prepare if a.command=="prepare" else mux)(a)
 
 if __name__=="__main__":
     try:main()
     except Exception as e:
         progress(0,str(e))
         raise
+

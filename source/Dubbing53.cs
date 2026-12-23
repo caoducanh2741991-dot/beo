@@ -103,6 +103,24 @@ namespace V15Voice {
    }
    return text;
   }
+  public static void Stage532(List<Cue> cues,KokoroEngine engine,string temp,string cache,bool fresh,Action<int,string> notify){
+    Scripts.Validate(cues);
+    Directory.CreateDirectory(temp);
+    File.WriteAllText(Path.Combine(temp,"plan.srt"),Scripts.ToSrt(cues),new UTF8Encoding(false));
+    engine.CheckFiles();engine.BypassAudioCache=true;
+    string fp=fresh?"":Fingerprint(engine);if(!fresh)Directory.CreateDirectory(cache);
+
+     foreach(var c in cues){
+      if(engine.Cancelled)throw new OperationCanceledException();
+      notify(66+Math.Min(12,12*c.Id/cues.Count),"Tạo giọng "+c.Id+"/"+cues.Count);
+      string file=Path.Combine(temp,"speech.wav");Wave natural=null;string saved=fresh?null:Path.Combine(cache,HashText(fp+"|"+c.Text)+".wav");
+      if(!fresh&&File.Exists(saved))try{natural=Wave.Read(saved);if(natural.Samples.Length<10||natural.Rate!=24000)natural=null;}catch{natural=null;}
+      bool hit=natural!=null;
+      if(natural==null){natural=engine.Generate(c.Text,1,file).TrimEdges().Resample(24000);if(!fresh){string partial=saved+".new";natural.Write(partial);if(File.Exists(saved))File.Delete(saved);File.Move(partial,saved);}}
+
+      natural.Write(Path.Combine(temp,c.Id.ToString(CultureInfo.InvariantCulture)+".wav"));
+     }
+  }
   public static void Render(List<Cue> cues,double duration,KokoroEngine engine,string output,string cache,bool fresh,Action<int,string> notify,bool adaptive=false,bool automaticText=false){
    Scripts.Validate(cues);if(cues.Last().End>duration+.0005||duration>1800)throw new IOException("Mốc SRT vượt video.");
    string temp=Path.Combine(Path.GetDirectoryName(output),".dub-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(temp);
