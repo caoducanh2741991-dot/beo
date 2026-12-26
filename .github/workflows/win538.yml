@@ -1,0 +1,211 @@
+name: Storage and editing on Windows
+on:
+  push:
+    branches: [lite-5.3.8-path]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - shell: python
+        run: |
+          from pathlib import Path
+          for name in ['App','BeoBrand','Updater','DubbingUi53']:
+           p=Path('source')/(name+'.cs')
+           s=p.read_text(encoding='utf-8').replace('5.3.2','5.3.3')
+           if name=='DubbingUi53':
+            s=s.replace(' TabPage dubPage53;', ''' CheckBox burn533=new CheckBox(),mask533=new CheckBox();
+           ComboBox band533=new ComboBox();
+           TabPage dubPage53;''')
+            s=s.replace('SizeType.Absolute,92','SizeType.Absolute,114')
+            s=s.replace('layout.Controls.Add(dubOptions53,0,1);','''dubOptions53.SetFlowBreak(dubFresh53,true);
+            burn533.AutoSize=mask533.AutoSize=true;
+            burn533.Text="Hiện phụ đề Anh trên video";mask533.Text="Che phụ đề gốc";
+            dubOptions53.Controls.Add(burn533);dubOptions53.Controls.Add(mask533);
+            band533.DropDownStyle=ComboBoxStyle.DropDownList;band533.Width=190;
+            band533.Items.AddRange(new object[]{"Tự động tìm vùng chữ","Dưới · 85–98%","Dưới · 73–88%","Giữa · 55–73%","Trên · 3–18%"});
+            band533.SelectedIndex=0;band533.Enabled=false;
+            mask533.CheckedChanged+=(s,e)=>band533.Enabled=mask533.Checked;
+            dubOptions53.Controls.Add(band533);
+            layout.Controls.Add(dubOptions53,0,1);''')
+            s=s.replace('  bool editor=dubEditor532','  string visual=(burn533.Checked?" --burn":"")+(mask533.Checked?" --mask "+new[]{"auto","bottom","lower","middle","top"}[band533.SelectedIndex]:"");\n  bool editor=dubEditor532')
+            s=s.replace('volume.ToString("F3",CultureInfo.InvariantCulture));','volume.ToString("F3",CultureInfo.InvariantCulture)+visual);')
+            assert '+visual);' in s
+           p.write_text(s,encoding='utf-8')
+      - run: python -X utf8 qa416/patch534.py
+      - run: python -X utf8 qa416/patch535.py
+      - run: python -X utf8 qa416/patch536.py
+      - run: python -X utf8 qa416/patch537.py
+      - run: python -X utf8 qa416/patch538.py
+      - run: source\BUILD_APP_530.cmd
+        shell: cmd
+      - shell: cmd
+        working-directory: source
+        run: |
+          "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /platform:x64 /win32icon:assets\V15VoiceStudio.ico /resource:assets\V15VoiceStudio.ico,V15VoiceStudio.Icon /out:..\build\V15Updater.exe /reference:System.dll /reference:System.Core.dll /reference:System.Xml.dll /reference:System.Xml.Linq.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll Updater.cs
+      - name: Check region coordinates and installed UI
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          $asm=[Reflection.Assembly]::LoadFrom("$pwd\build\V15VoiceStudio.exe")
+          $t=$asm.GetType('V15Voice.Preview534')
+          $r=$t::Decode("1200,6500,9000,9500")
+          if([Math]::Abs($r.Width-0.78) -gt 0.001 -or !$t::Decode("20,90,1,2").IsEmpty){throw "Region"}
+          $v=$t::Fit([Drawing.Size]::new(1000,600),[Drawing.Size]::new(1080,1920))
+          if([Math]::Abs($v.Width-337.5) -gt 0.01){throw "Aspect"}
+          $f=[Activator]::CreateInstance($t,@("python","worker","test.mp4","1200,6500,9000,9500",2))
+          if($f.Value -ne "1200,6500,9000,9500" -or $f.StyleIndex -ne 2){throw "Form"}
+          $f.Dispose()
+          Write-Output "PASS preview form + coordinates"
+      - run: pip install imageio-ffmpeg==0.6.0
+      - shell: python
+        run: |
+          import subprocess as s,imageio_ffmpeg as i
+          filters=s.check_output([i.get_ffmpeg_exe(),'-hide_banner','-filters'],text=True)
+          for name in [' alphamerge ',' boxblur ',' overlay ',' noise ',' blend ']:print(name, name in filters)
+      - run: pip install numpy==1.26.4 av==14.2.0
+      - shell: python
+        run: |
+          import subprocess as s, imageio_ffmpeg as f
+          s.check_call([f.get_ffmpeg_exe(),'-v','error','-f','lavfi','-i','testsrc2=size=360x640:rate=24','-f','lavfi','-i','anullsrc','-t','4','-c:v','libx264','-c:a','aac','test.mp4'])
+      - shell: powershell
+        run: |
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 /out:build\Test534.exe /reference:build\V15VoiceStudio.exe /reference:System.Drawing.dll /reference:System.Windows.Forms.dll qa416\ui_smoke.cs
+          if($LASTEXITCODE -ne 0){throw "test compile"}
+          & .\build\Test534.exe (Get-Command python).Source "$pwd\source\dub\preview534.py" "$pwd\test.mp4"
+          if($LASTEXITCODE -ne 0){throw "test failed"}
+      - shell: powershell
+        run: |
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 /out:build\Tests535.exe /reference:build\V15VoiceStudio.exe qa416\validate535.cs
+          if($LASTEXITCODE -ne 0){throw "test compile"}
+          & .\build\Tests535.exe
+          if($LASTEXITCODE -ne 0){throw "results failed"}
+      - shell: python
+        run: |
+          import sys, av
+          from pathlib import Path
+          sys.path.insert(0,'source/dub')
+          import edit536 as edit
+          config=Path('config.xml')
+          for i in range(7):
+              config.write_text(f'<edit mirror="1" grain="20" ratio="{i%4}" speed="{i}" zoom="3" focus="1" fade="1" gpu="1"><zone rect="150,8200,9610,9350" style="{i%4}"/><zone rect="100,200,6100,1100" style="1"/></edit>')
+              out=Path(f'clip{i}.mp4')
+              edit.render(Path('test.mp4'),None,Path('voice.wav'),out,config)
+              with av.open(str(out)) as f:
+                  v,a=f.streams.video[0],f.streams.audio[0]
+                  assert abs(float(v.duration*v.time_base)-4/(1+.05*i))<.1
+                  assert abs(float(v.duration*v.time_base-a.duration*a.time_base))<.09
+                  assert len(list(f.decode(video=0)))>85
+              print("PASS render",i,out.stat().st_size)
+          edit.render(Path('test.mp4'),None,None,Path('view.gif'),config,True,120,Path('timeline.jpg'))
+          assert Path('view.gif').stat().st_size>500 and Path('timeline.jpg').stat().st_size>500
+          print('PASS preview GIF and timeline')
+      - shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName System.Xml.Linq
+          $asm=[Reflection.Assembly]::LoadFrom("$pwd\build\V15VoiceStudio.exe")
+          $type=$asm.GetType('V15Voice.MainForm')
+          ("K:15","M","Demo","Test","A","1","Logan" -join [char]9) | Set-Content build\voice_profiles.tsv -Encoding UTF8
+          $form=[Activator]::CreateInstance($type)
+          $flags=[Reflection.BindingFlags]'Instance,NonPublic'
+          $tabs=$type.GetField("tabs",$flags).GetValue($form)
+          if(!$tabs.TabPages.ContainsKey('auto536') -or !$tabs.TabPages.ContainsKey('dubbing53')){throw "Missing tabs"}
+          $snapshot=$type.GetMethod("Snapshot536",$flags)
+          $load=$type.GetMethod("Load536",$flags)
+          $x=$snapshot.Invoke($form,$null)
+          $x.SetAttributeValue('speed',6)
+          $x.SetAttributeValue('mirror',1)
+          $x.Add([Xml.Linq.XElement]::Parse('<zone rect="500,1200,3500,4500" style="1"/>'))
+          $load.Invoke($form,@($x))
+          $after=$snapshot.Invoke($form,$null)
+          if($after.Attribute('speed').Value -ne '6' -or $after.Attribute('mirror').Value -ne '1' -or !$after.Element('zone')){throw "Settings"}
+          $form.Dispose()
+          Write-Output "PASS Auto Edit and dubbing tabs, settings round trip"
+      - name: Validate local storage on D and process isolation
+        shell: powershell
+        run: |
+          $ErrorActionPreference="Stop"
+          $before=$env:TEMP
+          if(!(Test-Path D:\)){throw 'Missing test drive D'}
+          $a=[Reflection.Assembly]::LoadFrom("$pwd\build\V15VoiceStudio.exe")
+          $t=$a.GetType("BeoStorage.Cache537")
+          $target="D:\BEO_DATA\V15VoiceStudio"
+          New-Item -ItemType Directory -Path $target -Force | Out-Null
+          $j=Join-Path $before "beo-test-537"
+          New-Item -ItemType Junction -Path $j -Target $target | Out-Null
+          $t::CheckState($j,$target)
+          $rejected=$false
+          try{$t::CheckState($before,$target)}catch{$rejected=$true}
+          if(!$rejected){throw "Expected mismatch rejection"}
+          $t::Configure()
+          if(!$env:TEMP.StartsWith('D:\')){throw "TEMP redirect failed"}
+          @'
+          import os,sys,tempfile,pathlib,subprocess
+          for k in 'TEMP TMP TMPDIR TORCH_HOME HF_HOME HF_HUB_CACHE XDG_CACHE_HOME NUMBA_CACHE_DIR PIP_CACHE_DIR CUDA_CACHE_PATH PYTHONPYCACHEPREFIX'.split():
+              assert os.environ[k].startswith('D:\\BEO_DATA\\Cache537\\'), k
+          assert sys.pycache_prefix==os.environ['PYTHONPYCACHEPREFIX']
+          with tempfile.TemporaryDirectory() as t:
+              assert t.startswith('D:\\')
+              print('PASS D temp + AI environment + child Python',t)
+          sys.path.insert(0,'source/dub')
+          from publish537 import publish
+          from pathlib import Path
+          first=Path(os.environ['TEMP'])/'cross.tmp'
+          last=Path(os.environ['LOCALAPPDATA'])/'test537.mp4'
+          first.write_bytes(b'first')
+          publish(first,last)
+          assert last.read_bytes()==b'first' and not first.exists()
+          first.write_bytes(b'other')
+          try:publish(first,last)
+          except FileExistsError:pass
+          else:raise ValueError('overwrite')
+          assert last.read_bytes()==b'first'
+          first.unlink();last.unlink()
+          print('PASS publish across drives and refuse overwrite')
+          '@ | python -
+          if($LASTEXITCODE -ne 0){throw "Storage test failed"}
+          Write-Output "PASS Junction validation and invalid storage rejection"
+      - shell: powershell
+        run: |
+          if($env:BEO_CACHE537){throw "leaked variables"}
+          Write-Output "PASS parent TEMP unchanged"
+      - name: Open data without junction and test queue migration
+        shell: powershell
+        run: |
+          $ErrorActionPreference="Stop"
+          Add-Type -AssemblyName System.Windows.Forms
+          $a=[Reflection.Assembly]::LoadFrom("$pwd\build\V15VoiceStudio.exe")
+          $t=$a.GetType("BeoStorage.Cache537")
+          $f=$a.GetType("V15Voice.MainForm")
+          $x=$a.GetType("V15Voice.StateFiles")
+          $p=$t::Data
+          New-Item -ItemType Directory -Path "D:\BEO_DATA\empty538" -Force | Out-Null
+          if($t::ValidHome("D:\BEO_DATA\empty538")){throw "accepted empty data folder"}
+          New-Item -ItemType Directory -Path "$p\dubbing" -Force | Out-Null
+          if(Test-Path $t::State){throw "test requires absent junction"}
+          if(!$t::Start($true)){throw "startup"}
+          if($t::Home -ne $p){throw "incorrect data path"}
+          $form=[Activator]::CreateInstance($f)
+          $field=$f.GetField("stateDir",[Reflection.BindingFlags]'Instance,NonPublic')
+          if($field.GetValue($form) -ne $p){throw "wrong state directory"}
+          $form.Dispose()
+          $xml='<jobs><job folder="'+$t::State+'\dubbing\jobs535\abc" input="C:\Inputs\movie.mp4" /></jobs>'
+          $xml | Set-Content "$p\test.xml" -Encoding UTF8
+          $saved=$x::Read("$p\test.xml")
+          if($saved.Element('job').Attribute('folder').Value -ne "$p\dubbing\jobs535\abc"){throw "queue path"}
+          if($saved.Element('job').Attribute('input').Value -ne 'C:\Inputs\movie.mp4'){throw "changed input"}
+          if(Test-Path $t::State){throw "created C state"}
+          Write-Output "PASS no junction, startup, form, D storage, queue and source path"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows538
+          path: build/V15*.exe
+
