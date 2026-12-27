@@ -70,7 +70,7 @@ jobs:
               sp.run(cmd,check=True,timeout=480)
               assert sp.run(cmd,timeout=20).returncode==1
               print('PASS refuse overwrite',d)
-              sp.run([csc,'/nologo','/codepage:65001','/platform:x64','/out:'+str(d/'Check.exe'),*refs,'/reference:'+str(d/'V15VoiceStudio.exe'),'fresh539/smokeInstall.cs'],check=True)
+              sp.run([csc,'/nologo','/codepage:65001','/platform:x64','/out:'+str(d/'Check.exe'),*refs,'/reference:'+str(d/'V15VoiceStudio.exe'),str(Path('fresh539/smokeInstall.cs').resolve())],check=True)
               sp.run([d/'Check.exe',str(base)],timeout=120,check=True)
               print('PASS clean install',d)
       - uses: actions/upload-artifact@v4
