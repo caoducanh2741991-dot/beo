@@ -11,7 +11,7 @@ class Verify539 {
  static string folder;
  static bool passed;
  const BindingFlags flags=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
- static object Field(string key){return typeof(MainForm).GetField(key,flags).GetValue(f);}
+ static object Field(string key){var t=typeof(MainForm);var field=t.GetField(key,flags);return field!=null?field.GetValue(f):t.GetProperty(key,flags).GetValue(f,null);}
  static object Call(string key,params object[] p){return typeof(MainForm).GetMethod(key,flags).Invoke(f,p);}
  static void Log(string line){Console.WriteLine(line);File.AppendAllText(Path.Combine(folder,"Test539.txt"),DateTime.Now.ToString("s")+" "+line+Environment.NewLine);}
  static void Check(bool ok,string what){if(!ok)throw new Exception(what);}
