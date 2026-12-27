@@ -73,6 +73,10 @@ jobs:
               sp.run([csc,'/nologo','/codepage:65001','/platform:x64','/out:'+str(d/'Check.exe'),*refs,'/reference:'+str(d/'V15VoiceStudio.exe'),str(Path('fresh539/smokeInstall.cs').resolve())],check=True)
               sp.run([d/'Check.exe',str(base)],timeout=120,check=True)
               print('PASS clean install',d)
+              sp.run([csc,'/nologo','/codepage:65001','/platform:x64','/out:'+str(d/'Verify539.exe'),*refs,'/reference:'+str(d/'V15VoiceStudio.exe'),str(Path('fresh539/Verify539.cs').resolve())],check=True)
+              fixture=d/'sample.mp4'
+              sp.run([d/'source/media/ffmpeg.exe','-loglevel','error','-f','lavfi','-i','color=c=blue:s=320x180:d=1',fixture],check=True)
+              sp.run([d/'Verify539.exe',fixture,'--layout'],timeout=55,check=True)
       - uses: actions/upload-artifact@v4
         with:
           name: setup539
