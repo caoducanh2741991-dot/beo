@@ -1,0 +1,27 @@
+name: Verify portable base
+on:
+  push:
+    branches: [setup-5.3.9-fresh]
+    paths: [.github/workflows/audit539.yml]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check existing bundles
+        run: |
+          curl -fsSL 'https://github.com/caoducanh2741991-dot/beo/releases/download/v5.1.0-full-offline/SHA256SUMS.txt' | head -40 || true
+          ls
+          curl -fsSL --retry 2 'https://github.com/caoducanh2741991-dot/beo/releases/download/v4.1.2/BEO_Voice_Studio_4.1.2_Fresh_Kokoro_Portable.zip' -o base.zip
+          echo 'e6313d5f3897aa16ae3596497d50cf7c2443ed0acca4e3efa65c4c40607f965d  base.zip' | sha256sum -c -
+          unzip -Z1 base.zip | head -45
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-base
+          path: base.zip
+          compression-level: 0
+          retention-days: 2
