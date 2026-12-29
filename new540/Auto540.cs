@@ -82,6 +82,7 @@ public partial class MainForm {
   if(busy)return;Save540();
   if(op=="draft"&&item540!=null&&!String.IsNullOrWhiteSpace(item540.draft)&&MessageBox.Show(this,"Tạo lại bản nháp sẽ thay phần đã sửa. Tiếp tục?","Phụ đề",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
   if(item540==null&&op!="check"){note540.Text="Thêm video trước.";return;}
+  if(op=="batch"&&all540.Checked)foreach(Caption540 row in queue540.Items)row.settings=Read540();
   var picked=item540;var preset=Read540();int ok=0,failed=0;
   var list=op=="batch"?queue540.Items.Cast<Caption540>().ToArray():new[]{picked??new Caption540{folder=cache540,settings=preset}};
   page540.Enabled=false;SetBusy(true);StopBackgroundWarm();dubCancel53=false;
@@ -96,7 +97,7 @@ public partial class MainForm {
      string sig=String.Join("/",new[]{"lang","target","quality","style","align","device","isolate"}.Select(k=>(string)x.Attribute(k)));
      string draft=Path.Combine(j.folder,"manual.srt");
      bool manual=mode!="draft"&&!String.IsNullOrWhiteSpace(j.draft)&&j.signature==sig;
-     if(mode=="export"&&!String.IsNullOrWhiteSpace(j.draft)&&!manual&&File.Exists(Path.Combine(j.folder,"draft.srt"))&&File.ReadAllText(Path.Combine(j.folder,"draft.srt")).Replace("\r","")!=j.draft.Replace("\r",""))throw new IOException("Đã đổi thiết lập nhận diện. Hãy sao lưu phần đã sửa trước khi nhận diện lại.");
+     if(mode=="export"&&!String.IsNullOrWhiteSpace(j.draft)&&!manual&&File.Exists(Path.Combine(j.folder,"draft.srt"))&&File.ReadAllText(Path.Combine(j.folder,"draft.srt")).Replace("\r","").Trim()!=j.draft.Replace("\r","").Trim())throw new IOException("Đã đổi thiết lập nhận diện. Hãy sao lưu phần đã sửa trước khi nhận diện lại.");
      if(manual)File.WriteAllText(draft,j.draft);
      x.SetAttributeValue("manual",manual?"1":"0");x.SetAttributeValue("op",mode);x.SetAttributeValue("src",j.src);
      x.SetAttributeValue("data",stateDir);x.SetAttributeValue("output",output540.Text.Trim());x.SetAttributeValue("pos",pos540.Value);
@@ -139,9 +140,9 @@ public partial class MainForm {
   foreach(var w in new[]{255,0,247})g.ColumnStyles.Add(new ColumnStyle(w==0?SizeType.Percent:SizeType.Absolute,w==0?100:w));
   g.RowStyles.Add(new RowStyle(SizeType.Percent,100));g.RowStyles.Add(new RowStyle(SizeType.Absolute,60));page540.Controls.Add(g);
   var l=Line540(true);var r=Line540(true);var bottom=Line540();g.Controls.Add(l,0,0);g.Controls.Add(r,2,0);g.Controls.Add(bottom,0,1);g.SetColumnSpan(bottom,3);
-  var buttons=Line540();buttons.Dock=DockStyle.None;buttons.Size=new Size(230,44);l.Controls.Add(buttons);
+  var buttons=Line540();buttons.Dock=DockStyle.None;buttons.Size=new Size(230,55);l.Controls.Add(buttons);
   buttons.Controls.Add(Btn("+ Thêm video",(s,e)=>{using(var d=new OpenFileDialog{Multiselect=true,Filter="Video|*.mp4;*.mkv;*.mov;*.webm;*.avi;*.m4v"})if(d.ShowDialog(this)==DialogResult.OK)Add540(d.FileNames);}));
-  buttons.Controls.Add(Btn("Bỏ file",(s,e)=>{if(item540!=null)queue540.Items.Remove(item540);if(queue540.SelectedIndex<0&&queue540.Items.Count>0)queue540.SelectedIndex=0;}));
+  buttons.Controls.Add(Btn("Bỏ file",(s,e)=>{if(item540!=null){int idx=queue540.SelectedIndex;queue540.Items.RemoveAt(idx);}if(queue540.SelectedIndex<0&&queue540.Items.Count>0)queue540.SelectedIndex=0;}));
   queue540.Dock=DockStyle.None;queue540.Size=new Size(219,124);queue540.SelectedIndexChanged+=(s,e)=>PickItem540();l.Controls.Add(queue540);
   Label540(l,"Nhận diện & dịch");
   Pick540(l,"lang","Tự nhận diện|Trung|Anh|Việt|Nhật|Hàn|Pháp|Tây Ban Nha|Đức");
@@ -158,6 +159,7 @@ public partial class MainForm {
   mid.Controls.Add(frame540,0,0);mid.Controls.Add(pos540,0,1);
   var bar=Line540();mid.Controls.Add(bar,0,2);bar.Controls.Add(Btn("Xem khung",async(s,e)=>await Run540("frame")));bar.Controls.Add(Btn("Phát 5 giây",async(s,e)=>await Run540("play")));bar.Controls.Add(Btn("Nhận diện",async(s,e)=>await Run540("draft")));
   mid.Controls.Add(new Label{Text="Chỉnh sửa SRT · Nhận diện để tạo lại bản nháp",Dock=DockStyle.Fill},0,3);mid.Controls.Add(script540,0,4);mid.Controls.Add(note540,0,5);
+  output540.Text="";
   note540.Text="Kéo video vào tab. Chọn Xem khung để đặt chữ bằng chuột.";
   pos540.MouseUp+=async(s,e)=>await Run540("frame");
   frame540.MouseMove+=(s,e)=>{if(e.Button!=MouseButtons.Left||frame540.Image==null)return;var im=frame540.Image;double sc=Math.Min((double)frame540.Width/im.Width,(double)frame540.Height/im.Height);
@@ -166,6 +168,23 @@ public partial class MainForm {
   frame540.MouseUp+=async(s,e)=>{if(frame540.Image!=null)await Run540("frame");};
   Label540(r,"Kiểu phụ đề");
   var kind=Pick540(r,"kind","Classic|TikTok|Karaoke|Pop-up|Documentary|Tùy chỉnh",2);
+  var tiles=new TableLayoutPanel{ColumnCount=3,RowCount=2,Width=215,Height=98,Margin=new Padding(2)};
+  for(int k=0;k<3;k++)tiles.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,33.333f));for(int k=0;k<2;k++)tiles.RowStyles.Add(new RowStyle(SizeType.Percent,50));r.Controls.Add(tiles);
+  for(int k=0;k<6;k++){
+   int index=k;string label=kind.Items[index].ToString();
+   var tile=new Button{Text=label,AutoSize=false,Dock=DockStyle.Fill,FlatStyle=FlatStyle.Flat,Margin=new Padding(2)};
+   tile.Click+=(s,e)=>kind.SelectedIndex=index;
+   tile.Paint+=(s,e)=>{
+    var a=e.Graphics;var bounds=tile.ClientRectangle;bool on=kind.SelectedIndex==index;
+    a.Clear(on?Color.FromArgb(42,80,187):Color.FromArgb(35,43,57));
+    using(var font=new Font("Segoe UI",12,index==4?FontStyle.Regular:FontStyle.Bold))
+    using(var small=new Font("Segoe UI",7)){
+     TextRenderer.DrawText(a,"Aa",font,new Rectangle(0,0,bounds.Width,24),new[]{Color.White,Color.Cyan,Color.Gold,Color.Plum,Color.White,Color.Turquoise}[index],TextFormatFlags.HorizontalCenter);
+     TextRenderer.DrawText(a,index==4?"Tài liệu":label,small,new Rectangle(0,24,bounds.Width,17),Color.White,TextFormatFlags.HorizontalCenter);
+    }
+   };tiles.Controls.Add(tile,k%3,k/3);
+  }
+  kind.SelectedIndexChanged+=(s,e)=>tiles.Invalidate(true);
   Pick540(r,"font","Arial|Segoe UI|Tahoma|Verdana|Impact|Times New Roman|Microsoft YaHei");
   Num540(r,"size","Cỡ chữ",58,14,180);Num540(r,"edge","Viền",3,0,16);Num540(r,"shadow","Bóng",1,0,15);Num540(r,"box","Nền chữ %",0,0,100);
   Num540(r,"words","Từ mỗi dòng",4,1,18);Num540(r,"x","Ngang %",50,2,98);Num540(r,"y","Dọc %",76,2,98);
@@ -176,7 +195,7 @@ public partial class MainForm {
   r.Controls.Add(Btn("Mở mẫu",(s,e)=>{using(var d=new OpenFileDialog{Filter="BÉO|*.xml"})if(d.ShowDialog(this)==DialogResult.OK)try{if(new FileInfo(d.FileName).Length>32768)throw new IOException("Mẫu quá lớn");Load540(XElement.Load(d.FileName));}catch(Exception ex){note540.Text=ex.Message;}}));
   Pick540(bottom,"format","MP4 + SRT|MP4|SRT|ASS",0,123);bottom.Controls.Add(output540);
   bottom.Controls.Add(Btn("Thư mục",(s,e)=>{using(var d=new FolderBrowserDialog())if(d.ShowDialog(this)==DialogResult.OK)output540.Text=d.SelectedPath;}));
-  bottom.Controls.Add(Btn("TẠO PHỤ ĐỀ",async(s,e)=>await Run540("export")));
+  bottom.Controls.Add(Btn("TẠO PHỤ ĐỀ",async(s,e)=>await Run540("export"),true));
   bottom.Controls.Add(Btn("Chạy hàng đợi",async(s,e)=>await Run540("batch")));
   bottom.Controls.Add(Btn("Mở kết quả",(s,e)=>{if(item540!=null&&File.Exists(item540.result))Process.Start("explorer.exe","/select,"+KokoroEngine.Q(item540.result));}));
  }

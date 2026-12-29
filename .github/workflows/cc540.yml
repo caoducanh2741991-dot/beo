@@ -87,13 +87,35 @@ jobs:
               shutil.copy(d/'V15Updater.exe','Old.exe')
               sp.run(['Old.exe','--apply-cli','--zip',str(Path('trial.zip').resolve()),'--target',d],check=True,timeout=90)
               print('PASS update',d)
+              import sys
+              runtime=base/'BEO_DATA/V15VoiceStudio/subtitles/runtime'
+              runtime.parent.mkdir(exist_ok=True,parents=True)
+              sp.run(['cmd','/c','mklink','/J',str(runtime),str(Path(sys.executable).parent)],check=True)
+              (d/'source/dub/cc540.py').write_text("""import sys,xml.etree.ElementTree as ET
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          cfg=ET.parse(p).getroot().attrib
+          assert cfg['op']=='export' and cfg['kind']=='2' and cfg['isolate']=='0'
+          for k in ('info','result'): (p.parent/(k+'.txt')).write_text('ok')
+          (p.parent/'draft.srt').write_text('1')
+          """,encoding='utf8')
               smoke=Path('fresh539/smokeInstall.cs')
               data=smoke.read_text(encoding='utf8').replace('if(!t.TabPages.ContainsKey("auto536")','if(!t.TabPages.ContainsKey("cc540")||!t.TabPages.ContainsKey("auto536")')
               if 'PASS layout 540' not in data:
                   data=data.replace('if(!t.TabPages.ContainsKey("cc540")','''t.SelectedTab=t.TabPages["cc540"];
                         f.Show(); System.Windows.Forms.Application.DoEvents();
                         if(t.TabPages["cc540"].Controls.Count==0)throw new Exception("empty caption tab");
-                        Console.WriteLine("PASS layout 540");
+                        var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+                        var a=Path.Combine(root,"one.mp4");var b=Path.Combine(root,"two.mp4");
+                        File.WriteAllText(a,"fixture");File.WriteAllText(b,"fixture");
+                        typeof(MainForm).GetMethod("Add540",flags).Invoke(f,new object[]{new[]{a,b}});
+                        var job=(System.Threading.Tasks.Task)typeof(MainForm).GetMethod("Run540",flags).Invoke(f,new object[]{"batch"});
+                        while(!job.IsCompleted){System.Windows.Forms.Application.DoEvents();System.Threading.Thread.Sleep(25);}
+                        job.Wait();
+                        var queue=(System.Windows.Forms.ListBox)typeof(MainForm).GetField("queue540",flags).GetValue(f);
+                        foreach(var row in queue.Items)Console.WriteLine(row.ToString());
+                        if(queue.Items.Count!=2||!queue.Items.Cast<object>().All(row=>row.ToString().StartsWith("Xong")))throw new Exception("Queue");
+                        Console.WriteLine("PASS layout 540 and batch protocol");
                         if(!t.TabPages.ContainsKey("cc540")''')
               assert 'cc540' in data
               smoke.write_text(data,encoding='utf8')
