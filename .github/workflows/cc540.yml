@@ -89,6 +89,12 @@ jobs:
               print('PASS update',d)
               smoke=Path('fresh539/smokeInstall.cs')
               data=smoke.read_text(encoding='utf8').replace('if(!t.TabPages.ContainsKey("auto536")','if(!t.TabPages.ContainsKey("cc540")||!t.TabPages.ContainsKey("auto536")')
+              if 'PASS layout 540' not in data:
+                  data=data.replace('if(!t.TabPages.ContainsKey("cc540")','''t.SelectedTab=t.TabPages["cc540"];
+                        f.Show(); System.Windows.Forms.Application.DoEvents();
+                        if(t.TabPages["cc540"].Controls.Count==0)throw new Exception("empty caption tab");
+                        Console.WriteLine("PASS layout 540");
+                        if(!t.TabPages.ContainsKey("cc540")''')
               assert 'cc540' in data
               smoke.write_text(data,encoding='utf8')
               sp.run([csc,'/nologo','/codepage:65001','/platform:x64','/out:'+str(d/'Check.exe'),*refs,'/reference:'+str(d/'V15VoiceStudio.exe'),str(Path('fresh539/smokeInstall.cs').resolve())],check=True)

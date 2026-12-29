@@ -80,6 +80,7 @@ public partial class MainForm {
  }
  async Task Run540(string op){
   if(busy)return;Save540();
+  if(op=="draft"&&item540!=null&&!String.IsNullOrWhiteSpace(item540.draft)&&MessageBox.Show(this,"Tạo lại bản nháp sẽ thay phần đã sửa. Tiếp tục?","Phụ đề",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
   if(item540==null&&op!="check"){note540.Text="Thêm video trước.";return;}
   var picked=item540;var preset=Read540();int ok=0,failed=0;
   var list=op=="batch"?queue540.Items.Cast<Caption540>().ToArray():new[]{picked??new Caption540{folder=cache540,settings=preset}};
@@ -92,9 +93,10 @@ public partial class MainForm {
      j.settings=new XElement(x);
      Directory.CreateDirectory(j.folder);
      string mode=op=="batch"?"export":op;
-     string sig=String.Join("/",new[]{"lang","target","quality","style","align","device"}.Select(k=>(string)x.Attribute(k)));
+     string sig=String.Join("/",new[]{"lang","target","quality","style","align","device","isolate"}.Select(k=>(string)x.Attribute(k)));
      string draft=Path.Combine(j.folder,"manual.srt");
-     bool manual=!String.IsNullOrWhiteSpace(j.draft)&&j.signature==sig;
+     bool manual=mode!="draft"&&!String.IsNullOrWhiteSpace(j.draft)&&j.signature==sig;
+     if(mode=="export"&&!String.IsNullOrWhiteSpace(j.draft)&&!manual&&File.Exists(Path.Combine(j.folder,"draft.srt"))&&File.ReadAllText(Path.Combine(j.folder,"draft.srt")).Replace("\r","")!=j.draft.Replace("\r",""))throw new IOException("Đã đổi thiết lập nhận diện. Hãy sao lưu phần đã sửa trước khi nhận diện lại.");
      if(manual)File.WriteAllText(draft,j.draft);
      x.SetAttributeValue("manual",manual?"1":"0");x.SetAttributeValue("op",mode);x.SetAttributeValue("src",j.src);
      x.SetAttributeValue("data",stateDir);x.SetAttributeValue("output",output540.Text.Trim());x.SetAttributeValue("pos",pos540.Value);
@@ -118,7 +120,7 @@ public partial class MainForm {
      }
      ok++;
     }catch(OperationCanceledException){j.stage="Đã dừng";break;}
-    catch(Exception e){j.stage="Lỗi";failed++;note540.Text=e.Message;File.WriteAllText(Path.Combine(j.folder,"error.txt"),e.ToString());if(op!="batch")MessageBox.Show(this,e.Message,"Phụ đề");}
+    catch(Exception e){j.stage="Lỗi";failed++;note540.Text=e.Message;try{File.WriteAllText(Path.Combine(j.folder,"error.txt"),e.ToString());}catch{}if(op!="batch")MessageBox.Show(this,e.Message,"Phụ đề");}
     finally{lock540=true;try{int i=queue540.Items.IndexOf(j);if(i>=0)queue540.Items[i]=j;}finally{lock540=false;}}
    }
    if(op=="batch")note540.Text="Hàng đợi · "+ok+" xong · "+failed+" lỗi. Chọn dòng lỗi và mở báo cáo.";
@@ -147,6 +149,7 @@ public partial class MainForm {
   Pick540(l,"style","Sát nguyên bản|Tự nhiên Anh Mỹ");
   Pick540(l,"quality","Nhanh|Cân bằng|Chính xác",1);
   Pick540(l,"device","Tự động · ưu tiên GPU|CPU");
+  Pick540(l,"isolate","Âm thanh gốc · nhanh|Tách thoại AI · Demucs");
   Pick540(l,"align","Tự căn từ · tiếng Anh|Chỉ dùng Whisper");
   l.Controls.Add(Btn("Kiểm tra tài nguyên",async(s,e)=>await Run540("check")));
   l.Controls.Add(Btn("Báo cáo", (s,e)=>Open540()));
