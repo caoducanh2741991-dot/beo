@@ -1,0 +1,186 @@
+name: Windows 541 upgrade
+on:
+  push:
+    branches: [feature/subtitle-541]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - shell: python
+        run: |
+          from pathlib import Path
+          for name in ['App','BeoBrand','Updater','DubbingUi53']:
+           p=Path('source')/(name+'.cs')
+           s=p.read_text(encoding='utf-8').replace('5.3.2','5.3.3')
+           if name=='DubbingUi53':
+            s=s.replace(' TabPage dubPage53;', ''' CheckBox burn533=new CheckBox(),mask533=new CheckBox();
+           ComboBox band533=new ComboBox();
+           TabPage dubPage53;''')
+            s=s.replace('SizeType.Absolute,92','SizeType.Absolute,114')
+            s=s.replace('layout.Controls.Add(dubOptions53,0,1);','''dubOptions53.SetFlowBreak(dubFresh53,true);
+            burn533.AutoSize=mask533.AutoSize=true;
+            burn533.Text="Hiện phụ đề Anh trên video";mask533.Text="Che phụ đề gốc";
+            dubOptions53.Controls.Add(burn533);dubOptions53.Controls.Add(mask533);
+            band533.DropDownStyle=ComboBoxStyle.DropDownList;band533.Width=190;
+            band533.Items.AddRange(new object[]{"Tự động tìm vùng chữ","Dưới · 85–98%","Dưới · 73–88%","Giữa · 55–73%","Trên · 3–18%"});
+            band533.SelectedIndex=0;band533.Enabled=false;
+            mask533.CheckedChanged+=(s,e)=>band533.Enabled=mask533.Checked;
+            dubOptions53.Controls.Add(band533);
+            layout.Controls.Add(dubOptions53,0,1);''')
+            s=s.replace('  bool editor=dubEditor532','  string visual=(burn533.Checked?" --burn":"")+(mask533.Checked?" --mask "+new[]{"auto","bottom","lower","middle","top"}[band533.SelectedIndex]:"");\n  bool editor=dubEditor532')
+            s=s.replace('volume.ToString("F3",CultureInfo.InvariantCulture));','volume.ToString("F3",CultureInfo.InvariantCulture)+visual);')
+            assert '+visual);' in s
+           p.write_text(s,encoding='utf-8')
+      - run: python -X utf8 qa416/patch534.py
+      - run: python -X utf8 qa416/patch535.py
+      - run: python -X utf8 qa416/patch536.py
+      - run: python -X utf8 qa416/patch537.py
+      - run: python -X utf8 qa416/patch538.py
+      - run: python -X utf8 qa416/patch539.py
+      - run: python -X utf8 fresh539/fresh.py
+      - run: source\BUILD_APP_530.cmd
+        shell: cmd
+      - shell: cmd
+        working-directory: source
+        run: |
+          "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /platform:x64 /win32icon:assets\V15VoiceStudio.ico /resource:assets\V15VoiceStudio.ico,V15VoiceStudio.Icon /out:..\build\V15Updater.exe /reference:System.dll /reference:System.Core.dll /reference:System.Xml.dll /reference:System.Xml.Linq.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll Updater.cs
+      - shell: cmd
+        run: |
+          "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /platform:x64 /target:winexe /win32icon:source\assets\V15VoiceStudio.ico /resource:fresh539\parts.txt,parts.txt /out:build\Stub.exe /reference:System.dll /reference:System.Core.dll /reference:System.IO.Compression.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll fresh539\Setup539.cs
+      - run: python fresh539/attach.py
+
+      - run: python -X utf8 new540/patch541.py
+      - run: source\BUILD_APP_530.cmd
+        shell: cmd
+      - shell: cmd
+        working-directory: source
+        run: |
+          "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /platform:x64 /win32icon:assets\V15VoiceStudio.ico /resource:assets\V15VoiceStudio.ico,V15VoiceStudio.Icon /out:..\build\V15Updater.exe /reference:System.dll /reference:System.Core.dll /reference:System.Xml.dll /reference:System.Xml.Linq.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll Updater.cs
+      - shell: python
+        run: |
+          import re,subprocess as sp,os,shutil
+          from pathlib import Path
+          csc=os.environ['WINDIR']+'/Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+          refs=re.findall(r'/reference:\S+',Path('source/BUILD_APP_530.cmd').read_text())
+          for flag,base in [([],Path('D:/')),(['--local'],Path(os.environ['LOCALAPPDATA']))]:
+              d=base/'BEO_Studio_539'
+              if flag:
+                  shutil.copytree('D:/BEO_DATA/Setup539',base/'BEO_DATA/Setup539')
+              cmd=['build/Preview.exe','--verify-install',*flag]
+              sp.run(cmd,check=True,timeout=480)
+              import hashlib,zipfile,xml.etree.ElementTree as ET
+              xml=ET.Element('update',product='V15VoiceStudio',kind='core',space='33554432',version='5.4.1')
+              with zipfile.ZipFile('trial.zip','w') as z:
+                  for p in Path('build').glob('V15*.exe'):
+                      raw=p.read_bytes()
+                      ET.SubElement(xml,'file',path=p.name,size=str(len(raw)),sha256=hashlib.sha256(raw).hexdigest())
+                      z.writestr('payload/'+p.name,raw)
+                  z.writestr('manifest.xml',ET.tostring(xml))
+              shutil.copy(d/'V15Updater.exe','Old.exe')
+              sp.run(['Old.exe','--apply-cli','--zip',str(Path('trial.zip').resolve()),'--target',d],check=True,timeout=90)
+              print('PASS update',d)
+              import sys
+              runtime=base/'BEO_DATA/V15VoiceStudio/subtitles/runtime'
+              runtime.parent.mkdir(exist_ok=True,parents=True)
+              sp.run(['cmd','/c','mklink','/J',str(runtime),str(Path(sys.executable).parent)],check=True)
+              (d/'source/dub/cc540.py').write_text("""import sys,xml.etree.ElementTree as ET
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          cfg=ET.parse(p).getroot().attrib
+          assert cfg['op']=='export' and cfg['kind']=='2' and cfg['isolate']=='0'
+          for k in ('info','result'): (p.parent/(k+'.txt')).write_text('ok')
+          (p.parent/'draft.srt').write_text('1')
+          """,encoding='utf8')
+              smoke=Path('fresh539/smokeInstall.cs')
+              data=smoke.read_text(encoding='utf8').replace('if(!t.TabPages.ContainsKey("auto536")','if(!t.TabPages.ContainsKey("cc540")||!t.TabPages.ContainsKey("auto536")')
+              if 'PASS layout 540' not in data:
+                  data=data.replace('if(!t.TabPages.ContainsKey("cc540")','''t.SelectedTab=t.TabPages["cc540"];
+                        System.Windows.Forms.Application.ThreadException+=(sender,err)=>{Console.WriteLine(err.Exception.ToString());Environment.Exit(2);};
+                        f.Show(); System.Windows.Forms.Application.DoEvents();
+                        if(t.TabPages["cc540"].Controls.Count==0)throw new Exception("empty caption tab");
+                        var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+                        var clipOne=Path.Combine(root,"one.mp4");var b=Path.Combine(root,"two.mp4");
+                        File.WriteAllText(clipOne,"fixture");File.WriteAllText(b,"fixture");
+                        typeof(MainForm).GetMethod("Add540",flags).Invoke(f,new object[]{new[]{clipOne,b}});
+                        var job=(System.Threading.Tasks.Task)typeof(MainForm).GetMethod("Run540",flags).Invoke(f,new object[]{"batch"});
+                        while(!job.IsCompleted){System.Windows.Forms.Application.DoEvents();System.Threading.Thread.Sleep(25);}
+                        job.Wait();
+                        var queue=(System.Windows.Forms.ListBox)typeof(MainForm).GetField("queue540",flags).GetValue(f);
+                        foreach(var row in queue.Items)Console.WriteLine(row.ToString());
+                        if(queue.Items.Count!=2||!queue.Items.Cast<object>().All(row=>row.ToString().StartsWith("Xong")))throw new Exception("Queue");
+                        t.SelectedTab=t.TabPages["cc540"];
+                        Func<string,object> get=k=>typeof(MainForm).GetField(k,flags).GetValue(f);
+                        var canvas=(System.Windows.Forms.PictureBox)get("frame540");
+                        var opts=(System.Collections.IDictionary)get("opts540");
+                        Func<string,int> number=k=>(int)((System.Windows.Forms.NumericUpDown)opts[k]).Value;
+                        var txt=(System.Windows.Forms.TextBox)get("script540");
+                        txt.Text="1"+Environment.NewLine+"00:00:00,000 --> 00:00:05,000"+Environment.NewLine+"The hidden cabin";
+                        Action draw=()=>{using(var bitmap=new System.Drawing.Bitmap(canvas.Width,canvas.Height))canvas.DrawToBitmap(bitmap,canvas.ClientRectangle);};
+                        Func<System.Drawing.RectangleF> area=()=>(System.Drawing.RectangleF)get("box541");
+                        Action<string,int,int,int> fire=(ev,h,v,delta)=>canvas.GetType().GetMethod("OnMouse"+ev,flags).Invoke(canvas,new object[]{new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left,1,h,v,delta)});
+                        foreach(int width in new[]{540,1600}){
+                         canvas.Image=new System.Drawing.Bitmap(width,960);
+                         ((System.Windows.Forms.NumericUpDown)opts["size"]).Value=58;
+                         ((System.Windows.Forms.NumericUpDown)opts["x"]).Value=50;
+                         ((System.Windows.Forms.NumericUpDown)opts["y"]).Value=76;
+                         draw();
+                         var rect=area();Console.WriteLine("area "+rect+" canvas "+canvas.Size);
+                         if(rect.Width<15||rect.Height<10)throw new Exception("No active caption");
+                         int cx=(int)(rect.X+rect.Width/2),cy=(int)(rect.Y+rect.Height/2);
+                         fire("Down",cx,cy,0);fire("Move",cx+15,cy-33,0);fire("Up",cx+15,cy-33,0);draw();
+                         if(number("x")<=50||number("y")>=76)throw new Exception("Drag failed");
+                         fire("Down",cx+15,cy-33,0);fire("Move",cx+1,cy-33,0);fire("Up",cx+1,cy-33,0);draw();
+                         if(number("x")!=50)throw new Exception("No snap");
+                         for(int j=0;j<4;j++){
+                          ((System.Windows.Forms.NumericUpDown)opts["size"]).Value=58;draw();rect=area();
+                          int dx=j==0||j==3?-1:1,dy=j<2?-1:1;
+                          int px=(int)(dx<0?rect.Left:rect.Right),py=(int)(dy<0?rect.Top:rect.Bottom);
+                          fire("Down",px,py,0);fire("Move",px+dx*12,py+dy*3,0);fire("Up",px+dx*12,py+dy*3,0);draw();
+                          if(number("size")<=58)throw new Exception("No resize "+j);
+                         }
+                         int prev=number("size");fire("Wheel",cx,cy,-120);if(number("size")!=prev-3)throw new Exception("Wheel");
+                         ((System.Windows.Forms.ComboBox)opts["font"]).SelectedIndex=2;draw();
+                         if((string)get("line541")!="The hidden cabin")throw new Exception("SRT");
+                         Console.WriteLine("PASS drag, snap, 4 corners, wheel, live font and cue "+width);
+                         canvas.Image.Dispose();canvas.Image=null;
+                        }
+                        Console.WriteLine("PASS layout 540 and batch protocol");
+
+                        if(!t.TabPages.ContainsKey("cc540")''')
+
+              if 'PASS close form' not in data:
+                  data=data.replace('f.Show(); System.Windows.Forms.Application.DoEvents();','''f.FormClosing+=(se,ev)=>Console.WriteLine("FormClosing done");
+                        f.FormClosed+=(se,ev)=>Console.WriteLine("FormClosed done");
+                        f.Disposed+=(se,ev)=>Console.WriteLine("Disposed done");
+                        var tid=System.Threading.Thread.CurrentThread;
+                        f.Shown+=(se,ev)=>f.BeginInvoke((Action)(async delegate{
+                        try{
+                        t.SelectedTab=t.TabPages["cc540"];''').replace('while(!job.IsCompleted){System.Windows.Forms.Application.DoEvents();System.Threading.Thread.Sleep(25);}','await job;').replace('throw new Exception("tabs");','''throw new Exception("tabs");
+                        await System.Threading.Tasks.Task.Delay(500);
+                        Console.WriteLine("closing");
+                        var monitor=new System.Threading.Thread(()=>{System.Threading.Thread.Sleep(6000);
+                        try{tid.Suspend();var trace=new System.Diagnostics.StackTrace(tid,true);tid.Resume();Console.WriteLine(trace);}catch(Exception e){Console.WriteLine(e);}
+                        });monitor.IsBackground=true;monitor.Start();
+                        f.Close();
+                        Console.WriteLine("PASS close form");
+                        }catch(Exception er){Console.WriteLine(er);Environment.Exit(1);}
+                        }));
+                        System.Windows.Forms.Application.Run(f);''')
+              assert 'cc540' in data
+              smoke.write_text(data,encoding='utf8')
+              sp.run([csc,'/nologo','/codepage:65001','/platform:x64','/out:'+str(d/'Check.exe'),*refs,'/reference:'+str(d/'V15VoiceStudio.exe'),str(Path('fresh539/smokeInstall.cs').resolve())],check=True)
+              sp.run([d/'Check.exe',str(base)],timeout=38,check=True)
+              print('PASS clean install',d)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: win541
+          path: build/V15*.exe

@@ -15,7 +15,7 @@ public partial class MainForm {
   public override string ToString(){return stage+" · "+Path.GetFileName(src);}
  }
  readonly ListBox queue540=new ListBox{Dock=DockStyle.Fill,HorizontalScrollbar=true};
- readonly PictureBox frame540=new PictureBox{Dock=DockStyle.Fill,SizeMode=PictureBoxSizeMode.Zoom,BackColor=Color.FromArgb(22,27,36)};
+ readonly Canvas541 frame540=new Canvas541{Dock=DockStyle.Fill,SizeMode=PictureBoxSizeMode.Zoom,BackColor=Color.FromArgb(22,27,36)};
  readonly TextBox script540=new TextBox{Multiline=true,ScrollBars=ScrollBars.Vertical,Dock=DockStyle.Fill,AcceptsReturn=true};
  readonly TrackBar pos540=new TrackBar{Dock=DockStyle.Fill,Maximum=1000,TickStyle=TickStyle.None};
  readonly Label note540=new Label{Dock=DockStyle.Fill,AutoEllipsis=true};
@@ -38,7 +38,7 @@ public partial class MainForm {
  void Color540(Control p,string key,string title,Color value){
   var b=new Button{Text=title,Width=210,Height=29,Tag=value,UseVisualStyleBackColor=false};
   b.Paint+=(s,e)=>{using(var br=new SolidBrush((Color)b.Tag))e.Graphics.FillRectangle(br,8,6,18,16);e.Graphics.DrawRectangle(Pens.Gray,8,6,18,16);};
-  b.Click+=(s,e)=>{using(var d=new ColorDialog{Color=(Color)b.Tag,FullOpen=true})if(d.ShowDialog(this)==DialogResult.OK){b.Tag=d.Color;b.Invalidate();}};
+  b.Click+=(s,e)=>{using(var d=new ColorDialog{Color=(Color)b.Tag,FullOpen=true})if(d.ShowDialog(this)==DialogResult.OK){b.Tag=d.Color;b.Invalidate();frame540.Invalidate();}};
   p.Controls.Add(b);opts540.Add(key,b);
  }
  XElement Read540(){
@@ -58,13 +58,13 @@ public partial class MainForm {
    if(!int.TryParse(v,out n))continue;
    if(c is ComboBox){var b=(ComboBox)c;if(n>=0&&n<b.Items.Count)b.SelectedIndex=n;}
    else {var u=(NumericUpDown)c;u.Value=Math.Max(u.Minimum,Math.Min(u.Maximum,n));}
-  }}finally{lock540=false;}
+  }}finally{lock540=false;Current541();}
  }
  void Save540(){if(item540!=null){item540.settings=Read540();item540.draft=script540.Text;}}
  void PickItem540(){
   if(lock540)return;Save540();item540=queue540.SelectedItem as Caption540;
   if(item540!=null)Load540(item540.settings);
-  script540.Text=item540==null?"":item540.draft;pos540.Value=0;Replace536(frame540,null);
+  script540.Text=item540==null?"":item540.draft;pos540.Value=0;Replace536(frame540,null);box541=RectangleF.Empty;at541=0;Times541();Current541();Schedule541();
  }
  void Add540(string[] files){
   if(busy)return;
@@ -79,7 +79,7 @@ public partial class MainForm {
   }throw new IOException("Chưa tìm thấy Python của MP4 → SRT hoặc Lồng tiếng.");
  }
  async Task Run540(string op){
-  if(busy)return;Save540();
+  if(busy)return;auto541.Stop();seek541.Stop();Save540();
   if(op=="draft"&&item540!=null&&!String.IsNullOrWhiteSpace(item540.draft)&&MessageBox.Show(this,"Tạo lại bản nháp sẽ thay phần đã sửa. Tiếp tục?","Phụ đề",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
   if(item540==null&&op!="check"){note540.Text="Thêm video trước.";return;}
   if(op=="batch"&&all540.Checked)foreach(Caption540 row in queue540.Items)row.settings=Read540();
@@ -111,21 +111,24 @@ public partial class MainForm {
      string info=File.ReadAllText(Path.Combine(j.folder,"info.txt"));note540.Text=info;
      if(mode=="check"){MessageBox.Show(this,info,"Tài nguyên phụ đề");return;}
      if(mode=="frame"){
+      var time=File.ReadAllText(Path.Combine(j.folder,"at541.txt"));
+      at541=double.Parse(time,System.Globalization.CultureInfo.InvariantCulture);
+      Times541();Current541();
       using(var pic=Image.FromFile(Path.Combine(j.folder,"frame.png")))Replace536(frame540,new Bitmap(pic));
      }else if(mode=="play")Process.Start(Path.Combine(j.folder,"preview.mp4"));
      else{
       j.draft=File.ReadAllText(Path.Combine(j.folder,"draft.srt")).Replace("\r","").Replace("\n","\r\n");j.signature=sig;
-      if(j==picked)script540.Text=j.draft;
+      if(j==picked){Times541();script540.Text=j.draft;Current541();}
       if(mode=="export")j.result=File.ReadAllText(Path.Combine(j.folder,"result.txt"));
       j.stage=mode=="export"?"Xong":"Đã nhận diện";
      }
      ok++;
     }catch(OperationCanceledException){j.stage="Đã dừng";break;}
-    catch(Exception e){j.stage="Lỗi";failed++;note540.Text=e.Message;try{File.WriteAllText(Path.Combine(j.folder,"error.txt"),e.ToString());}catch{}if(op!="batch")MessageBox.Show(this,e.Message,"Phụ đề");}
+    catch(Exception e){j.stage="Lỗi";failed++;note540.Text=e.Message;try{File.WriteAllText(Path.Combine(j.folder,"error.txt"),e.ToString());}catch{}if(op!="batch"&&op!="frame")MessageBox.Show(this,e.Message,"Phụ đề");}
     finally{lock540=true;try{int i=queue540.Items.IndexOf(j);if(i>=0)queue540.Items[i]=j;}finally{lock540=false;}}
    }
    if(op=="batch")note540.Text="Hàng đợi · "+ok+" xong · "+failed+" lỗi. Chọn dòng lỗi và mở báo cáo.";
-  }finally{SetBusy(false);page540.Enabled=true;}
+  }finally{SetBusy(false);page540.Enabled=true;if(op=="draft"&&item540!=null&&frame540.Image==null)Schedule541();}
  }
  void Open540(){
   if(item540==null)return;
@@ -160,12 +163,7 @@ public partial class MainForm {
   var bar=Line540();mid.Controls.Add(bar,0,2);bar.Controls.Add(Btn("Xem khung",async(s,e)=>await Run540("frame")));bar.Controls.Add(Btn("Phát 5 giây",async(s,e)=>await Run540("play")));bar.Controls.Add(Btn("Nhận diện",async(s,e)=>await Run540("draft")));
   mid.Controls.Add(new Label{Text="Chỉnh sửa SRT · Nhận diện để tạo lại bản nháp",Dock=DockStyle.Fill},0,3);mid.Controls.Add(script540,0,4);mid.Controls.Add(note540,0,5);
   output540.Text="";
-  note540.Text="Kéo video vào tab. Chọn Xem khung để đặt chữ bằng chuột.";
-  pos540.MouseUp+=async(s,e)=>await Run540("frame");
-  frame540.MouseMove+=(s,e)=>{if(e.Button!=MouseButtons.Left||frame540.Image==null)return;var im=frame540.Image;double sc=Math.Min((double)frame540.Width/im.Width,(double)frame540.Height/im.Height);
-   foreach(string key in new[]{"x","y"}){double a=key=="x"?e.X-frame540.Width*.5:e.Y-frame540.Height*.5;((NumericUpDown)opts540[key]).Value=Math.Min(98,Math.Max(2,(int)Math.Round(50+100*a/(sc*(key=="x"?im.Width:im.Height)))));}
-  };
-  frame540.MouseUp+=async(s,e)=>{if(frame540.Image!=null)await Run540("frame");};
+  note540.Text="Kéo chữ để di chuyển · Kéo góc hoặc lăn chuột để đổi cỡ · Nhấp đúp để sửa.";
   Label540(r,"Kiểu phụ đề");
   var kind=Pick540(r,"kind","Classic|TikTok|Karaoke|Pop-up|Documentary|Tùy chỉnh",2);
   var tiles=new TableLayoutPanel{ColumnCount=3,RowCount=2,Width=215,Height=98,Margin=new Padding(2)};
@@ -193,6 +191,7 @@ public partial class MainForm {
   r.Controls.Add(all540);
   r.Controls.Add(Btn("Lưu mẫu",(s,e)=>{using(var d=new SaveFileDialog{Filter="BÉO|*.xml"})if(d.ShowDialog(this)==DialogResult.OK)Read540().Save(d.FileName);}));
   r.Controls.Add(Btn("Mở mẫu",(s,e)=>{using(var d=new OpenFileDialog{Filter="BÉO|*.xml"})if(d.ShowDialog(this)==DialogResult.OK)try{if(new FileInfo(d.FileName).Length>32768)throw new IOException("Mẫu quá lớn");Load540(XElement.Load(d.FileName));}catch(Exception ex){note540.Text=ex.Message;}}));
+  Wire541(g,mid,bar);
   Pick540(bottom,"format","MP4 + SRT|MP4|SRT|ASS",0,123);bottom.Controls.Add(output540);
   bottom.Controls.Add(Btn("Thư mục",(s,e)=>{using(var d=new FolderBrowserDialog())if(d.ShowDialog(this)==DialogResult.OK)output540.Text=d.SelectedPath;}));
   bottom.Controls.Add(Btn("TẠO PHỤ ĐỀ",async(s,e)=>await Run540("export"),true));
