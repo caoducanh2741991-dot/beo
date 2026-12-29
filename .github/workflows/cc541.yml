@@ -125,7 +125,7 @@ jobs:
                         txt.Text="1"+Environment.NewLine+"00:00:00,000 --> 00:00:05,000"+Environment.NewLine+"The hidden cabin";
                         Action draw=()=>{using(var bitmap=new System.Drawing.Bitmap(canvas.Width,canvas.Height))canvas.DrawToBitmap(bitmap,canvas.ClientRectangle);};
                         Func<System.Drawing.RectangleF> area=()=>(System.Drawing.RectangleF)get("box541");
-                        Action<string,int,int,int> fire=(ev,h,v,delta)=>canvas.GetType().GetMethod("OnMouse"+ev,flags).Invoke(canvas,new object[]{new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left,1,h,v,delta)});
+                        Action<string,int,int,int> fire=(evt541,h,v,delta)=>canvas.GetType().GetMethod("OnMouse"+evt541,flags).Invoke(canvas,new object[]{new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left,1,h,v,delta)});
                         foreach(int width in new[]{540,1600}){
                          canvas.Image=new System.Drawing.Bitmap(width,960);
                          ((System.Windows.Forms.NumericUpDown)opts["size"]).Value=58;
@@ -152,6 +152,27 @@ jobs:
                          Console.WriteLine("PASS drag, snap, 4 corners, wheel, live font and cue "+width);
                          canvas.Image.Dispose();canvas.Image=null;
                         }
+                        var zoom=(System.Windows.Forms.Button)t.TabPages["cc540"].Controls.Find("zoom541",true).First();
+                        int initialH=canvas.Height;zoom.PerformClick();System.Windows.Forms.Application.DoEvents();
+                        if(canvas.Height<=initialH)throw new Exception("Zoom "+canvas.Height+" vs "+initialH);
+                        zoom.PerformClick();
+                        Console.WriteLine("PASS zoom");
+                        canvas.Image=new System.Drawing.Bitmap(720,1280);draw();
+                        var editTimer=new System.Windows.Forms.Timer{Interval=120};
+                        editTimer.Tick+=(srcObj,evtArg)=>{
+                         foreach(var promptForm in System.Windows.Forms.Application.OpenForms.Cast<System.Windows.Forms.Form>().ToArray()){
+                          if(promptForm==f||promptForm.AcceptButton==null)continue;
+                          var tb=promptForm.Controls.OfType<System.Windows.Forms.TextBox>().FirstOrDefault();
+                          if(tb==null)continue;
+                          editTimer.Stop();tb.Text="Updated cue";promptForm.AcceptButton.PerformClick();break;
+                         }
+                        };
+                        editTimer.Start();
+                        var currentRect=area();
+                        fire("DoubleClick",(int)(currentRect.X+currentRect.Width/2),(int)(currentRect.Y+currentRect.Height/2),0);
+                        editTimer.Dispose();
+                        if(!txt.Text.Contains("Updated cue")||!txt.Text.Contains("00:00:05,000"))throw new Exception("Double click");
+                        Console.WriteLine("PASS double click preserves time");
                         Console.WriteLine("PASS layout 540 and batch protocol");
 
                         if(!t.TabPages.ContainsKey("cc540")''')

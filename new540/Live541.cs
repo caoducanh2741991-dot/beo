@@ -183,7 +183,7 @@ public partial class MainForm {
    if(c is NumericUpDown)((NumericUpDown)c).ValueChanged+=changed;
    if(c is ComboBox)((ComboBox)c).SelectedIndexChanged+=changed;
   }
-  var big=Btn("Phóng lớn",null);
+  var big=Btn("Phóng lớn",null);big.Name="zoom541";
   float normal=g.ColumnStyles[0].Width;
   big.Click+=(s,e)=>{
    large541=!large541;
