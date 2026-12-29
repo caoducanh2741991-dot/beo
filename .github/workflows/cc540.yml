@@ -103,6 +103,7 @@ jobs:
               data=smoke.read_text(encoding='utf8').replace('if(!t.TabPages.ContainsKey("auto536")','if(!t.TabPages.ContainsKey("cc540")||!t.TabPages.ContainsKey("auto536")')
               if 'PASS layout 540' not in data:
                   data=data.replace('if(!t.TabPages.ContainsKey("cc540")','''t.SelectedTab=t.TabPages["cc540"];
+                        System.Windows.Forms.Application.ThreadException+=(sender,err)=>{Console.WriteLine(err.Exception.ToString());Environment.Exit(2);};
                         f.Show(); System.Windows.Forms.Application.DoEvents();
                         if(t.TabPages["cc540"].Controls.Count==0)throw new Exception("empty caption tab");
                         var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
@@ -116,7 +117,10 @@ jobs:
                         foreach(var row in queue.Items)Console.WriteLine(row.ToString());
                         if(queue.Items.Count!=2||!queue.Items.Cast<object>().All(row=>row.ToString().StartsWith("Xong")))throw new Exception("Queue");
                         Console.WriteLine("PASS layout 540 and batch protocol");
+
                         if(!t.TabPages.ContainsKey("cc540")''')
+
+              if 'PASS close form' not in data:data=data.replace('throw new Exception("tabs");','throw new Exception("tabs"); Console.WriteLine("closing"); f.Close(); Console.WriteLine("PASS close form");')
               assert 'cc540' in data
               smoke.write_text(data,encoding='utf8')
               sp.run([csc,'/nologo','/codepage:65001','/platform:x64','/out:'+str(d/'Check.exe'),*refs,'/reference:'+str(d/'V15VoiceStudio.exe'),str(Path('fresh539/smokeInstall.cs').resolve())],check=True)
