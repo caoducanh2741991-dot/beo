@@ -1,0 +1,100 @@
+name: Windows 540 upgrade
+on:
+  push:
+    branches: [feature/subtitle-540]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - shell: python
+        run: |
+          from pathlib import Path
+          for name in ['App','BeoBrand','Updater','DubbingUi53']:
+           p=Path('source')/(name+'.cs')
+           s=p.read_text(encoding='utf-8').replace('5.3.2','5.3.3')
+           if name=='DubbingUi53':
+            s=s.replace(' TabPage dubPage53;', ''' CheckBox burn533=new CheckBox(),mask533=new CheckBox();
+           ComboBox band533=new ComboBox();
+           TabPage dubPage53;''')
+            s=s.replace('SizeType.Absolute,92','SizeType.Absolute,114')
+            s=s.replace('layout.Controls.Add(dubOptions53,0,1);','''dubOptions53.SetFlowBreak(dubFresh53,true);
+            burn533.AutoSize=mask533.AutoSize=true;
+            burn533.Text="Hiện phụ đề Anh trên video";mask533.Text="Che phụ đề gốc";
+            dubOptions53.Controls.Add(burn533);dubOptions53.Controls.Add(mask533);
+            band533.DropDownStyle=ComboBoxStyle.DropDownList;band533.Width=190;
+            band533.Items.AddRange(new object[]{"Tự động tìm vùng chữ","Dưới · 85–98%","Dưới · 73–88%","Giữa · 55–73%","Trên · 3–18%"});
+            band533.SelectedIndex=0;band533.Enabled=false;
+            mask533.CheckedChanged+=(s,e)=>band533.Enabled=mask533.Checked;
+            dubOptions53.Controls.Add(band533);
+            layout.Controls.Add(dubOptions53,0,1);''')
+            s=s.replace('  bool editor=dubEditor532','  string visual=(burn533.Checked?" --burn":"")+(mask533.Checked?" --mask "+new[]{"auto","bottom","lower","middle","top"}[band533.SelectedIndex]:"");\n  bool editor=dubEditor532')
+            s=s.replace('volume.ToString("F3",CultureInfo.InvariantCulture));','volume.ToString("F3",CultureInfo.InvariantCulture)+visual);')
+            assert '+visual);' in s
+           p.write_text(s,encoding='utf-8')
+      - run: python -X utf8 qa416/patch534.py
+      - run: python -X utf8 qa416/patch535.py
+      - run: python -X utf8 qa416/patch536.py
+      - run: python -X utf8 qa416/patch537.py
+      - run: python -X utf8 qa416/patch538.py
+      - run: python -X utf8 qa416/patch539.py
+      - run: python -X utf8 fresh539/fresh.py
+      - run: source\BUILD_APP_530.cmd
+        shell: cmd
+      - shell: cmd
+        working-directory: source
+        run: |
+          "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /platform:x64 /win32icon:assets\V15VoiceStudio.ico /resource:assets\V15VoiceStudio.ico,V15VoiceStudio.Icon /out:..\build\V15Updater.exe /reference:System.dll /reference:System.Core.dll /reference:System.Xml.dll /reference:System.Xml.Linq.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll Updater.cs
+      - shell: cmd
+        run: |
+          "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /platform:x64 /target:winexe /win32icon:source\assets\V15VoiceStudio.ico /resource:fresh539\parts.txt,parts.txt /out:build\Stub.exe /reference:System.dll /reference:System.Core.dll /reference:System.IO.Compression.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll fresh539\Setup539.cs
+      - run: python fresh539/attach.py
+
+      - run: python -X utf8 new540/patch540.py
+      - run: source\BUILD_APP_530.cmd
+        shell: cmd
+      - shell: cmd
+        working-directory: source
+        run: |
+          "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /platform:x64 /win32icon:assets\V15VoiceStudio.ico /resource:assets\V15VoiceStudio.ico,V15VoiceStudio.Icon /out:..\build\V15Updater.exe /reference:System.dll /reference:System.Core.dll /reference:System.Xml.dll /reference:System.Xml.Linq.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll Updater.cs
+      - shell: python
+        run: |
+          import re,subprocess as sp,os,shutil
+          from pathlib import Path
+          csc=os.environ['WINDIR']+'/Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+          refs=re.findall(r'/reference:\S+',Path('source/BUILD_APP_530.cmd').read_text())
+          for flag,base in [([],Path('D:/')),(['--local'],Path(os.environ['LOCALAPPDATA']))]:
+              d=base/'BEO_Studio_539'
+              if flag:
+                  shutil.copytree('D:/BEO_DATA/Setup539',base/'BEO_DATA/Setup539')
+              cmd=['build/Preview.exe','--verify-install',*flag]
+              sp.run(cmd,check=True,timeout=480)
+              import hashlib,zipfile,xml.etree.ElementTree as ET
+              xml=ET.Element('update',product='V15VoiceStudio',kind='core',space='33554432',version='5.4.0')
+              with zipfile.ZipFile('trial.zip','w') as z:
+                  for p in Path('build').glob('V15*.exe'):
+                      raw=p.read_bytes()
+                      ET.SubElement(xml,'file',path=p.name,size=str(len(raw)),sha256=hashlib.sha256(raw).hexdigest())
+                      z.writestr('payload/'+p.name,raw)
+                  z.writestr('manifest.xml',ET.tostring(xml))
+              shutil.copy(d/'V15Updater.exe','Old.exe')
+              sp.run(['Old.exe','--apply-cli','--zip',str(Path('trial.zip').resolve()),'--target',d],check=True,timeout=90)
+              print('PASS update',d)
+              smoke=Path('fresh539/smokeInstall.cs')
+              data=smoke.read_text(encoding='utf8').replace('if(!t.TabPages.ContainsKey("auto536")','if(!t.TabPages.ContainsKey("cc540")||!t.TabPages.ContainsKey("auto536")')
+              assert 'cc540' in data
+              smoke.write_text(data,encoding='utf8')
+              sp.run([csc,'/nologo','/codepage:65001','/platform:x64','/out:'+str(d/'Check.exe'),*refs,'/reference:'+str(d/'V15VoiceStudio.exe'),str(Path('fresh539/smokeInstall.cs').resolve())],check=True)
+              sp.run([d/'Check.exe',str(base)],timeout=120,check=True)
+              print('PASS clean install',d)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: win540
+          path: build/V15*.exe
